@@ -40,12 +40,14 @@
                     <td class="mono">{{ $log->activity }}</td>
                     <td class="wrap">{{ $log->description }}</td>
                     <td class="wrap" style="font-size:12px">
-                        @if (isset($log->properties['before']) || isset($log->properties['after']))
-                            @foreach (array_keys(($log->properties['after'] ?? []) + ($log->properties['before'] ?? [])) as $field)
-                                <div><span class="text-muted">{{ $field }}:</span>
-                                    @isset($log->properties['before'][$field]) <s>{{ is_scalar($log->properties['before'][$field]) ? $log->properties['before'][$field] : json_encode($log->properties['before'][$field]) }}</s> → @endisset
-                                    {{ isset($log->properties['after'][$field]) && is_scalar($log->properties['after'][$field]) ? $log->properties['after'][$field] : '—' }}</div>
+                        @php $before = $log->properties['before'] ?? null; $after = $log->properties['after'] ?? null; @endphp
+                        @if ($before && $after)
+                            @foreach ($after as $field => $value)
+                                <div><span class="text-muted">{{ $field }}:</span> <s>{{ is_scalar($before[$field] ?? null) ? $before[$field] : '—' }}</s> → {{ is_scalar($value) ? $value : '—' }}</div>
                             @endforeach
+                        @elseif ($after || $before)
+                            <span class="text-muted">{{ $after ? 'Data baru' : 'Data dihapus' }}:</span>
+                            {{ collect($after ?? $before)->filter(fn ($v) => is_scalar($v) && $v !== '')->map(fn ($v, $k) => $k.'='.$v)->join(', ') }}
                         @else
                             <span class="text-muted">—</span>
                         @endif

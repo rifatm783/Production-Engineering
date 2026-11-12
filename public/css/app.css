@@ -59,6 +59,9 @@ body { line-height: 1.45; }
   .side { position: sticky; top: 0; height: 100vh; overflow-y: auto; flex: 0 0 248px; }
 }
 
+.side-menu { flex: 1 1 auto; gap: 2px; }
+.side-menu.show { display: flex; flex-direction: column; }
+.side-toggle { background: var(--pe-navy-2); color: #fff; border: 1px solid var(--pe-navy-line); border-radius: 4px; min-height: 40px; padding: 0 10px; display: inline-flex; align-items: center; }
 .brand { display: flex; align-items: center; gap: 10px; padding: 2px 8px 18px; border-bottom: 1px solid var(--pe-navy-line); margin-bottom: 6px; color: inherit; text-decoration: none; }
 .brand:hover { color: inherit; }
 .brand-mark { width: 34px; height: 34px; border-radius: 4px; background: #fff; color: var(--pe-navy); font-weight: 600; font-size: 13px; display: flex; align-items: center; justify-content: center; flex: none; }
@@ -155,7 +158,7 @@ body { line-height: 1.45; }
 .kv dt { color: var(--pe-muted); font-weight: 400; }
 .kv dd { margin: 0; font-weight: 500; }
 .part-info { margin-top: 10px; padding: 10px 12px; background: var(--pe-surface-2); border: 1px solid var(--pe-line-2); border-radius: 4px; }
-.formula { font-family: var(--bs-font-monospace); font-size: 16px; color: var(--pe-navy); margin-top: 6px; }
+.formula { font-family: var(--bs-font-monospace); font-size: 14.5px; color: var(--pe-navy); margin-top: 6px; }
 .calc-box { font-family: var(--bs-font-monospace); font-size: 13px; line-height: 1.9; background: var(--pe-surface-2); border: 1px solid var(--pe-line-2); border-radius: 4px; padding: 10px 14px; }
 .eyebrow { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; font-weight: 600; color: var(--pe-muted); }
 
@@ -191,6 +194,8 @@ body { line-height: 1.45; }
 
 /* ---------- Grafik batang ---------- */
 .chart-box { position: relative; height: 220px; }
+
+@media (max-width: 991.98px) { .side { padding-bottom: 10px; } .brand { border-bottom: 0; padding-bottom: 8px; margin-bottom: 0; } }
 
 @media print {
   .side, .topbar, .no-print { display: none !important; }

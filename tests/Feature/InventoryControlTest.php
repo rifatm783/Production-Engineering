@@ -74,6 +74,21 @@ class InventoryControlTest extends TestCase
         $this->assertEqualsWithDelta(0.25 * 15 + (float) $p->safety_stock, (float) $p->reorder_point, 0.01);
     }
 
+    public function test_bulan_berjalan_yang_parsial_tidak_membesarkan_dmax(): void
+    {
+        $part = $this->part('UJI-P', 30);
+        foreach ([['2026-09-01', 10], ['2026-10-01', 20]] as [$d, $lt]) {
+            $this->stock->recordIncoming(['spare_part_id' => $part->id, 'transaction_date' => $d, 'quantity' => 1, 'lead_time_days' => $lt]);
+        }
+        foreach ([['2026-09-08', 2], ['2026-10-05', 2], ['2026-11-03', 3]] as [$d, $q]) {
+            $this->stock->recordOutgoing(['spare_part_id' => $part->id, 'transaction_date' => $d, 'quantity' => $q]);
+        }
+
+        // Periode berakhir 13 Nov (baru 10 hari kerja). Dmax tetap memakai 21 hari kerja penuh November.
+        $p = app(InventoryCalculator::class)->calculate($part, Carbon::parse('2026-09-01'), Carbon::parse('2026-11-13'));
+        $this->assertEqualsWithDelta(3 / 21, (float) $p->maximum_daily_demand, 0.0001);
+    }
+
     public function test_data_tidak_mencukupi_tidak_menghasilkan_ss_rop(): void
     {
         $part = $this->part('UJI-B', 10);

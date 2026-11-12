@@ -75,7 +75,7 @@ class ReportAndAuditTest extends TestCase
         $this->actingAs($admin);
         $this->seedData();
 
-        foreach ([route('spare-parts.create'), route('spare-parts.import'), route('spare-parts.edit', 1),
+        foreach ([route('spare-parts.create'), route('spare-parts.import'), route('spare-parts.edit', \App\Models\SparePart::first()),
                      route('accounts.index'), route('profile.edit'), route('history.index', ['type' => 'out'])] as $url) {
             $this->get($url)->assertOk();
         }

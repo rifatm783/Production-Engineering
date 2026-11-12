@@ -18,7 +18,8 @@ use Illuminate\Support\Collection;
  *
  * Davg  = total pemakaian dalam periode / jumlah hari kerja periode
  * Dmax  = laju pemakaian tertinggi per hari kerja pada satu periode agregasi
- *         (bulan/minggu, lihat config/inventory.php)
+ *         (bulan/minggu, lihat config/inventory.php): pemakaian periode
+ *         tersebut / jumlah hari kerja penuh periode tersebut
  * Lavg  = rata-rata lead time (hari kerja) dari transaksi barang masuk
  * Lmax  = lead time terlama (hari kerja)
  *
@@ -62,7 +63,7 @@ class InventoryCalculator
         $leadPoints = $leadTimes->count();
 
         $davg = $workdays > 0 ? $outgoing->sum('quantity') / $workdays : null;
-        $dmax = $demandPoints > 0 ? $this->maxDemandRate($outgoing, $start, $end) : null;
+        $dmax = $demandPoints > 0 ? $this->maxDemandRate($outgoing) : null;
         $lavg = $leadPoints > 0 ? $leadTimes->avg() : null;
         $lmax = $leadPoints > 0 ? $leadTimes->max() : null;
 
@@ -113,7 +114,7 @@ class InventoryCalculator
     }
 
     /** Laju pemakaian per hari kerja tertinggi di antara periode agregasi. */
-    private function maxDemandRate(Collection $outgoing, Carbon $start, Carbon $end): float
+    private function maxDemandRate(Collection $outgoing): float
     {
         $bucket = config('inventory.demand_bucket');
 
@@ -128,10 +129,11 @@ class InventoryCalculator
         $groups = $outgoing->groupBy(fn ($t) => $this->bucketKey($t->transaction_date, $bucket));
 
         foreach ($groups as $key => $items) {
+            // Pembagi = hari kerja PENUH pada bulan/minggu tersebut, sehingga
+            // bulan berjalan yang baru beberapa hari tidak menghasilkan laju
+            // pemakaian yang membengkak (bias periode parsial).
             [$bStart, $bEnd] = $this->bucketRange($key, $bucket);
-            $from = $bStart->max($start);
-            $to = $bEnd->min($end);
-            $days = $this->countWorkdays($from, $to);
+            $days = $this->countWorkdays($bStart, $bEnd);
             if ($days > 0) {
                 $max = max($max, $items->sum('quantity') / $days);
             }

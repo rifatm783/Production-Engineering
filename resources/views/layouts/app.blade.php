@@ -52,10 +52,17 @@
 @endphp
 <div class="app">
     <nav class="side" aria-label="Menu utama">
-        <a class="brand" href="{{ route('dashboard') }}">
-            <span class="brand-mark">PE</span>
-            <span><b>{{ config('app.name') }}</b><small>Persediaan Spare Part Dies</small></span>
-        </a>
+        <div class="d-flex align-items-start gap-2">
+            <a class="brand flex-grow-1" href="{{ route('dashboard') }}">
+                <span class="brand-mark">PE</span>
+                <span><b>{{ config('app.name') }}</b><small>Persediaan Spare Part Dies</small></span>
+            </a>
+            <button class="side-toggle d-lg-none" type="button" data-bs-toggle="collapse" data-bs-target="#sideMenu" aria-controls="sideMenu" aria-expanded="false" aria-label="Buka menu">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+                @if ($reorderCount > 0)<span class="side-count ms-1">{{ $reorderCount }}</span>@endif
+            </button>
+        </div>
+        <div class="collapse d-lg-flex flex-column side-menu" id="sideMenu">
         @foreach ($menu as $group => $items)
             <div class="nav-head">{{ $group }}</div>
             @foreach ($items as [$icon, $label, $route, $pattern])
@@ -75,6 +82,7 @@
                 @csrf
                 <button type="submit">Keluar</button>
             </form>
+        </div>
         </div>
     </nav>
 
