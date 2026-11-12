@@ -2,23 +2,31 @@
 
 namespace App\Providers;
 
+use App\Models\SparePart;
+use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
-    /**
-     * Register any application services.
-     */
     public function register(): void
     {
         //
     }
 
-    /**
-     * Bootstrap any application services.
-     */
     public function boot(): void
     {
-        //
+        Paginator::useBootstrapFive();
+        Carbon::setLocale(config('app.locale', 'id'));
+
+        // Jumlah notifikasi reorder untuk badge di sidebar.
+        View::composer('layouts.app', function ($view) {
+            $view->with('reorderCount', Auth::check()
+                ? SparePart::query()->withStockStatus()->active()
+                    ->whereStockStatus([SparePart::STOCK_EMPTY, SparePart::STOCK_REORDER])->count()
+                : 0);
+        });
     }
 }
