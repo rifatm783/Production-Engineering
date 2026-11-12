@@ -20,7 +20,7 @@
         <div style="max-width:460px">
             @yield('panel')
         </div>
-        <div style="font-size:12px;color:var(--pe-side-muted)">Sistem Informasi Persediaan Spare Part Dies · Versi 1.0</div>
+        <div style="font-size:12px;color:var(--pe-side-muted)">Versi 1.0</div>
     </section>
     <main class="auth-main">
         @yield('content')

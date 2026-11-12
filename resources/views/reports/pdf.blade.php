@@ -39,6 +39,6 @@
     Mengetahui,<br><br><br><br>
     ( ______________________ )<br>Admin/Supervisor
 </div>
-<div class="foot">Dicetak oleh {{ $printedBy }} dari Sistem Informasi Persediaan Spare Part Dies</div>
+<div class="foot">Dicetak oleh {{ $printedBy }} · {{ config('app.name') }}</div>
 </body>
 </html>

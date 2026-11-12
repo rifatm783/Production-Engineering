@@ -2,7 +2,6 @@
 @section('title', 'Masuk')
 
 @section('panel')
-    <h1>Sistem Informasi Persediaan Spare Part Dies</h1>
     <p class="mb-0">Pencatatan barang masuk dan keluar, saldo stok yang dapat ditelusuri, serta peringatan reorder berdasarkan Safety Stock dan Reorder Point.</p>
     <dl class="auth-facts">
         <div><dt>Catat</dt><dd>Masuk &amp; keluar</dd></div>
