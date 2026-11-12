@@ -57,7 +57,7 @@
         <div class="d-flex align-items-start gap-2">
             <a class="brand flex-grow-1" href="{{ route('dashboard') }}">
                 <span class="brand-mark">PE</span>
-                <span><b>{{ config('app.name') }}</b><small>Persediaan Spare Part Dies</small></span>
+                <span><b>{{ config('app.name') }}</b></span>
             </a>
             <button class="side-toggle d-lg-none" type="button" data-bs-toggle="collapse" data-bs-target="#sideMenu" aria-controls="sideMenu" aria-expanded="false" aria-label="Buka menu">
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
