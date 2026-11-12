@@ -102,7 +102,7 @@ class SparePartController extends Controller
 
         return $request->validate([
             'unique_code' => ['required', 'string', 'max:50', Rule::unique('spare_parts', 'unique_code')->ignore($part?->id)],
-            'part_code' => ['required', 'string', 'max:50'],
+            'part_code' => ['required', 'string', 'max:100'],
             'part_name' => ['required', 'string', 'max:150'],
             'die_number' => ['nullable', 'string', 'max:50'],
             'customer' => ['nullable', 'string', 'max:50'],

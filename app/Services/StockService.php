@@ -20,9 +20,9 @@ use Illuminate\Validation\ValidationException;
  */
 class StockService
 {
-    public function createSparePart(array $data): SparePart
+    public function createSparePart(array $data, ?string $initialDate = null): SparePart
     {
-        return DB::transaction(function () use ($data) {
+        return DB::transaction(function () use ($data, $initialDate) {
             $part = new SparePart($data);
             $part->current_stock = (int) $data['initial_stock'];
             $part->save();
@@ -31,7 +31,7 @@ class StockService
                 'spare_part_id' => $part->id,
                 'transaction_type' => StockMovement::TYPE_INITIAL,
                 'reference_id' => null,
-                'movement_date' => now()->toDateString(),
+                'movement_date' => $initialDate ?? now()->toDateString(),
                 'quantity' => $part->initial_stock,
                 'stock_before' => 0,
                 'stock_after' => $part->initial_stock,

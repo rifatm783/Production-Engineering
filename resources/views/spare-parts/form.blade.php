@@ -24,7 +24,7 @@
                 </div>
                 <div class="col-md-6">
                     <label class="form-label" for="part_code">Part code <span class="req">*</span></label>
-                    <input class="form-control mono @error('part_code') is-invalid @enderror" id="part_code" name="part_code" value="{{ old('part_code', $part->part_code) }}" maxlength="50" required>
+                    <input class="form-control mono @error('part_code') is-invalid @enderror" id="part_code" name="part_code" value="{{ old('part_code', $part->part_code) }}" maxlength="100" required>
                     @error('part_code')<div class="invalid-feedback">{{ $message }}</div>@else<div class="form-text">Boleh sama untuk die number berbeda.</div>@enderror
                 </div>
                 <div class="col-12">

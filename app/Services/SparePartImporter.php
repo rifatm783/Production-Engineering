@@ -60,7 +60,7 @@ class SparePartImporter
 
             $v = Validator::make($data, [
                 'unique_code' => ['required', 'max:50'],
-                'part_code' => ['required', 'max:50'],
+                'part_code' => ['required', 'max:100'],
                 'part_name' => ['required', 'max:150'],
                 'die_number' => ['nullable', 'max:50'],
                 'customer' => ['nullable', 'max:50'],

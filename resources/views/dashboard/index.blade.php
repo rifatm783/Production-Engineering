@@ -51,7 +51,7 @@
                     @forelse ($needOrder as $p)
                         <tr>
                             <td class="mono">{{ $p->unique_code }}</td>
-                            <td>{{ $p->part_name }}</td>
+                            <td class="wrap" style="min-width:160px">{{ $p->part_name }}</td>
                             <td class="num fw-semibold">{{ $p->current_stock }}</td>
                             <td class="num">{{ Format::num($p->reorder_point, 2) }}</td>
                             <td><x-status-badge :status="$p->stock_status" /></td>
