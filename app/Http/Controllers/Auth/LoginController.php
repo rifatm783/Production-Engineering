@@ -8,6 +8,8 @@ use App\Services\ActivityLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -25,13 +27,27 @@ class LoginController extends Controller
             'password' => ['required', 'string'],
         ]);
 
+        // Batas percobaan GAGAL per username + alamat IP (5 kali per menit).
+        // Login yang berhasil tidak dihitung, sehingga banyak karyawan yang
+        // berbagi satu jaringan kantor tetap bisa masuk bersamaan.
+        $key = Str::lower($credentials['username']).'|'.$request->ip();
+        if (RateLimiter::tooManyAttempts($key, 5)) {
+            $seconds = RateLimiter::availableIn($key);
+            throw ValidationException::withMessages([
+                'username' => "Terlalu banyak percobaan login gagal. Coba lagi dalam {$seconds} detik.",
+            ]);
+        }
+
         if (! Auth::attempt($credentials, $request->boolean('remember'))) {
+            RateLimiter::hit($key, 60);
             ActivityLogger::log('auth.failed', "Percobaan login gagal untuk username \"{$credentials['username']}\".");
 
             throw ValidationException::withMessages([
                 'username' => 'Username atau kata sandi salah.',
             ]);
         }
+
+        RateLimiter::clear($key);
 
         /** @var User $user */
         $user = Auth::user();

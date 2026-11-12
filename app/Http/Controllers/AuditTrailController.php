@@ -33,7 +33,7 @@ class AuditTrailController extends Controller
             'groups' => [
                 'auth' => 'Login/Logout', 'account' => 'Akun', 'spare_part' => 'Master spare part',
                 'incoming' => 'Barang masuk', 'outgoing' => 'Barang keluar', 'parameter' => 'SS & ROP', 'report' => 'Laporan',
-                'profile' => 'Profil',
+                'opname' => 'Stock opname', 'profile' => 'Profil', 'inventory' => 'Reset data',
             ],
         ]);
     }

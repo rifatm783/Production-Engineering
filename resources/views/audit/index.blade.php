@@ -29,6 +29,7 @@
         <div><label class="form-label" for="to">Sampai tanggal</label><input class="form-control" id="to" name="to" type="date" value="{{ $filters['to'] ?? '' }}"></div>
         <div class="actions"><button class="btn btn-primary" type="submit">Terapkan</button><a class="btn btn-outline-secondary" href="{{ route('audit.index') }}">Reset</a></div>
     </form>
+    @if ($errors->any())<div class="note note-err m-3">{{ $errors->first() }}</div>@endif
     <div class="table-responsive">
         <table class="table">
             <thead><tr><th>Waktu</th><th>Pengguna</th><th>Aktivitas</th><th>Keterangan</th><th>Perubahan data</th><th>IP</th></tr></thead>

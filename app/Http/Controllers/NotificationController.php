@@ -15,10 +15,11 @@ class NotificationController extends Controller
             ? [$filter]
             : [SparePart::STOCK_EMPTY, SparePart::STOCK_REORDER];
 
+        $q = $request->input('q');
         $base = fn () => SparePart::query()->withStockStatus()->active();
 
         return view('notifications.index', [
-            'parts' => $base()->whereStockStatus($statuses)
+            'parts' => $base()->search($q)->whereStockStatus($statuses)
                 ->orderByRaw(SparePart::statusOrderSql())
                 ->orderBy('spare_parts.current_stock')
                 ->orderBy('spare_parts.unique_code')

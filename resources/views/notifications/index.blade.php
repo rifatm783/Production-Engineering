@@ -21,10 +21,15 @@
 
 <section class="card">
     <nav class="tabs" aria-label="Filter notifikasi">
-        <a href="{{ route('notifications.index') }}" class="{{ ! $filter ? 'active' : '' }}">Semua <span class="n">{{ $total }}</span></a>
-        <a href="{{ route('notifications.index', ['status' => 'empty']) }}" class="{{ $filter === 'empty' ? 'active' : '' }}">Stok kosong <span class="n">{{ $counts['empty'] }}</span></a>
-        <a href="{{ route('notifications.index', ['status' => 'reorder']) }}" class="{{ $filter === 'reorder' ? 'active' : '' }}">Perlu reorder <span class="n">{{ $counts['reorder'] }}</span></a>
+        <a href="{{ route('notifications.index', array_filter(['q' => request('q')])) }}" class="{{ ! $filter ? 'active' : '' }}">Semua <span class="n">{{ $total }}</span></a>
+        <a href="{{ route('notifications.index', array_filter(['status' => 'empty', 'q' => request('q')])) }}" class="{{ $filter === 'empty' ? 'active' : '' }}">Stok kosong <span class="n">{{ $counts['empty'] }}</span></a>
+        <a href="{{ route('notifications.index', array_filter(['status' => 'reorder', 'q' => request('q')])) }}" class="{{ $filter === 'reorder' ? 'active' : '' }}">Perlu reorder <span class="n">{{ $counts['reorder'] }}</span></a>
     </nav>
+    <form class="filters" method="GET">
+        @if ($filter)<input type="hidden" name="status" value="{{ $filter }}">@endif
+        <div class="grow"><label class="form-label" for="q">Cari</label><input class="form-control" id="q" name="q" type="search" value="{{ request('q') }}" maxlength="100" placeholder="Unique code, part code, atau nama"></div>
+        <div class="actions"><button class="btn btn-primary" type="submit">Cari</button><a class="btn btn-outline-secondary" href="{{ route('notifications.index', array_filter(['status' => $filter])) }}">Reset</a></div>
+    </form>
     <div class="table-responsive">
         <table class="table">
             <thead><tr><th>Status pemesanan</th><th>Unique code</th><th>Part code</th><th>Nama spare part</th><th class="num">Stok saat ini</th><th class="num">ROP</th><th class="num">Safety stock</th><th class="num">Aksi</th></tr></thead>

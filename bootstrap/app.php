@@ -16,6 +16,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'admin' => \App\Http\Middleware\EnsureUserIsAdmin::class,
         ]);
 
+        $middleware->web(append: [\App\Http\Middleware\DropArrayQueryParameters::class]);
+
         // Tamu diarahkan ke login, pengguna yang sudah login ke dashboard.
         $middleware->redirectGuestsTo(fn () => route('login'));
         $middleware->redirectUsersTo(fn () => route('dashboard'));

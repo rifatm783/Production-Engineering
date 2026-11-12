@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\Route;
 // Tamu (belum login)
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'create'])->name('login');
-    Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:10,1');
+    Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:60,1');
     Route::get('/registrasi', [RegisterController::class, 'create'])->name('register');
     Route::post('/registrasi', [RegisterController::class, 'store'])->middleware('throttle:5,1');
 });

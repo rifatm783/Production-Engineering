@@ -12,6 +12,8 @@ use Illuminate\View\View;
 
 class ReportController extends Controller
 {
+    private const PDF_MAX_ROWS = 2500;
+
     public function __construct(private ReportBuilder $builder) {}
 
     public function index(Request $request): View
@@ -39,6 +41,15 @@ class ReportController extends Controller
         $filename = Str::slug($report['title']).'-'.now()->format('Ymd-His');
 
         ActivityLogger::log('report.export', "Mengunduh {$report['title']} ({$format}, {$rows->count()} baris).");
+
+        // Dompdf menyusun tabel besar cukup lama (±870 baris ≈ 10 detik).
+        // Batasi PDF agar server tidak kehabisan waktu; Excel tidak dibatasi.
+        if ($format === 'pdf' && $rows->count() > self::PDF_MAX_ROWS) {
+            return back()->with('error', "Laporan berisi {$rows->count()} baris, terlalu banyak untuk PDF (maksimal ".self::PDF_MAX_ROWS.' baris). Persempit filter tanggal/pencarian atau unduh versi Excel.');
+        }
+        if ($format === 'pdf') {
+            @set_time_limit(300);
+        }
 
         try {
             return $format === 'excel'

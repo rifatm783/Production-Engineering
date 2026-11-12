@@ -68,10 +68,14 @@ return [
         'to' => 'tanggal akhir',
         'file' => 'file',
         'today' => 'hari ini',
+        'physical_stock' => 'stok fisik',
+        'adjustment_date' => 'tanggal opname',
+        'reason' => 'alasan pembatalan',
     ],
 
     'values' => [
         'transaction_date' => ['today' => 'hari ini'],
         'to' => ['today' => 'hari ini'],
+        'adjustment_date' => ['today' => 'hari ini'],
     ],
 ];
