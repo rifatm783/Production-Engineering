@@ -23,6 +23,7 @@
         'rep' => 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6',
         'acc' => 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-1a6 6 0 0 1 12 0v1M16 4a4 4 0 0 1 0 7M22 21v-1a6 6 0 0 0-4-5.6',
         'audit' => 'M9 4h6l1 2h3v15H5V6h3zM9 12l2 2 4-4',
+        'opname' => 'M4 5h16v14H4zM8 9h8M8 13h5M15 15l2 2 3-4',
         'prof' => 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM5 21a7 7 0 0 1 14 0',
     ];
     $menu = [
@@ -33,6 +34,7 @@
             ['master', 'Master Spare Part', 'spare-parts.index', 'spare-parts.*'],
             ['in', 'Barang Masuk', 'incoming.index', 'incoming.*'],
             ['out', 'Barang Keluar', 'outgoing.index', 'outgoing.*'],
+            ['opname', 'Stock Opname', 'opname.index', 'opname.*'],
             ['mon', 'Monitoring Persediaan', 'monitoring.index', 'monitoring.*'],
         ],
         'Pengendalian' => [
@@ -103,6 +105,8 @@
         </main>
     </div>
 </div>
+{{-- Dialog (modal) diletakkan langsung di <body> agar tidak tertutup tabel/scroll --}}
+@stack('modals')
 <script src="{{ asset('vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
 @stack('scripts')
 </body>

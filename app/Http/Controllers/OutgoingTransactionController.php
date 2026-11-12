@@ -16,7 +16,7 @@ class OutgoingTransactionController extends Controller
 
     public function index(Request $request): View
     {
-        $transactions = OutgoingTransaction::with(['sparePart', 'user'])
+        $transactions = OutgoingTransaction::with(['sparePart', 'user', 'canceller'])
             ->when($request->input('q'), fn ($q, $v) => $q->where(fn ($w) => $w
                 ->whereHas('sparePart', fn ($s) => $s->search($v))
                 ->orWhere('transaction_code', 'like', "%{$v}%")))

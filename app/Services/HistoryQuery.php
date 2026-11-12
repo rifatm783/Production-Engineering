@@ -10,18 +10,22 @@ class HistoryQuery
 {
     public static function make(array $f): Builder
     {
-        $codeSql = "CASE stock_movements.transaction_type
-            WHEN 'in' THEN it.transaction_code
-            WHEN 'out' THEN ot.transaction_code
+        $codeSql = "CASE
+            WHEN stock_movements.transaction_type IN ('in', 'cancel_in') THEN it.transaction_code
+            WHEN stock_movements.transaction_type IN ('out', 'cancel_out') THEN ot.transaction_code
+            WHEN stock_movements.transaction_type = 'adjustment' THEN sa.adjustment_code
             ELSE 'STOK-AWAL' END";
 
         return StockMovement::query()
             ->with(['sparePart', 'user'])
             ->leftJoin('incoming_transactions as it', function ($j) {
-                $j->on('it.id', '=', 'stock_movements.reference_id')->where('stock_movements.transaction_type', '=', 'in');
+                $j->on('it.id', '=', 'stock_movements.reference_id')->whereIn('stock_movements.transaction_type', ['in', 'cancel_in']);
             })
             ->leftJoin('outgoing_transactions as ot', function ($j) {
-                $j->on('ot.id', '=', 'stock_movements.reference_id')->where('stock_movements.transaction_type', '=', 'out');
+                $j->on('ot.id', '=', 'stock_movements.reference_id')->whereIn('stock_movements.transaction_type', ['out', 'cancel_out']);
+            })
+            ->leftJoin('stock_adjustments as sa', function ($j) {
+                $j->on('sa.id', '=', 'stock_movements.reference_id')->where('stock_movements.transaction_type', '=', 'adjustment');
             })
             ->select('stock_movements.*')
             ->selectRaw($codeSql.' as reference_code')

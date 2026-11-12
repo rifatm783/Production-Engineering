@@ -31,7 +31,7 @@ class DashboardController extends Controller
         // Grafik 6 bulan terakhir (dikelompokkan di PHP agar tidak bergantung fungsi tanggal MySQL).
         $start = Carbon::now()->startOfMonth()->subMonths(5);
         $months = collect(range(0, 5))->map(fn ($i) => $start->copy()->addMonths($i));
-        $sumByMonth = fn ($model) => $model::whereDate('transaction_date', '>=', $start->toDateString())
+        $sumByMonth = fn ($model) => $model::valid()->whereDate('transaction_date', '>=', $start->toDateString())
             ->get(['transaction_date', 'quantity'])
             ->groupBy(fn ($t) => $t->transaction_date->format('Y-m'))
             ->map->sum('quantity');

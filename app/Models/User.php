@@ -86,6 +86,20 @@ class User extends Authenticatable
         return $initials !== '' ? $initials : '?';
     }
 
+    /**
+     * Apakah akun ini sudah meninggalkan jejak data (transaksi, kartu stok,
+     * opname, keputusan persetujuan)? Akun seperti ini tidak boleh dihapus
+     * permanen agar riwayat tetap utuh; cukup dinonaktifkan.
+     */
+    public function hasDataHistory(): bool
+    {
+        return IncomingTransaction::where('user_id', $this->id)->orWhere('cancelled_by', $this->id)->exists()
+            || OutgoingTransaction::where('user_id', $this->id)->orWhere('cancelled_by', $this->id)->exists()
+            || StockMovement::where('user_id', $this->id)->exists()
+            || StockAdjustment::where('user_id', $this->id)->exists()
+            || AccountApproval::where('approved_by', $this->id)->exists();
+    }
+
     public function approvals(): HasMany
     {
         return $this->hasMany(AccountApproval::class, 'user_id');

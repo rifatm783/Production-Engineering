@@ -14,7 +14,7 @@ class HistoryController extends Controller
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date', 'after_or_equal:from'],
             'code' => ['nullable', 'string', 'max:100'],
-            'type' => ['nullable', 'in:initial,in,out'],
+            'type' => ['nullable', 'in:initial,in,out,cancel_in,cancel_out,adjustment'],
         ]);
 
         return view('history.index', [

@@ -77,7 +77,7 @@
                             <td class="mono">{{ $m->reference_code }}</td>
                             <td class="mono">{{ $m->sparePart->unique_code }}</td>
                             <td><x-status-badge :status="$m->transaction_type" /></td>
-                            <td class="num">{{ $m->transaction_type === 'out' ? '−' : '+' }}{{ $m->quantity }}</td>
+                            <td class="num">{{ $m->isDecrease() ? '−' : '+' }}{{ $m->quantity }}</td>
                         </tr>
                     @empty
                         <tr class="empty-row"><td colspan="5">Belum ada transaksi.</td></tr>

@@ -16,7 +16,7 @@ class IncomingTransactionController extends Controller
 
     public function index(Request $request): View
     {
-        $transactions = IncomingTransaction::with(['sparePart', 'user'])
+        $transactions = IncomingTransaction::with(['sparePart', 'user', 'canceller'])
             ->when($request->input('q'), fn ($q, $v) => $q->where(fn ($w) => $w
                 ->whereHas('sparePart', fn ($s) => $s->search($v))
                 ->orWhere('transaction_code', 'like', "%{$v}%")))

@@ -23,6 +23,9 @@ use Illuminate\Support\Collection;
  * Lavg  = rata-rata lead time (hari kerja) dari transaksi barang masuk
  * Lmax  = lead time terlama (hari kerja)
  *
+ * Transaksi yang dibatalkan dan penyesuaian stock opname tidak dihitung
+ * sebagai pemakaian maupun lead time.
+ *
  * Bila jumlah data kurang dari batas minimum, SS dan ROP TIDAK diisi
  * (NULL) dan statusnya "insufficient_data". Tidak ada angka asumsi.
  */
@@ -48,11 +51,11 @@ class InventoryCalculator
         $start = $start->copy()->startOfDay();
         $end = $end->copy()->startOfDay();
 
-        $outgoing = OutgoingTransaction::where('spare_part_id', $part->id)
+        $outgoing = OutgoingTransaction::valid()->where('spare_part_id', $part->id)
             ->whereBetween('transaction_date', [$start->toDateString(), $end->toDateString()])
             ->get(['transaction_date', 'quantity']);
 
-        $leadTimes = IncomingTransaction::where('spare_part_id', $part->id)
+        $leadTimes = IncomingTransaction::valid()->where('spare_part_id', $part->id)
             ->whereBetween('transaction_date', [$start->toDateString(), $end->toDateString()])
             ->whereNotNull('lead_time_days')
             ->pluck('lead_time_days')

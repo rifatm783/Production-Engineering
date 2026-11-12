@@ -68,6 +68,11 @@ class SparePart extends Model
         return $this->hasMany(StockMovement::class);
     }
 
+    public function stockAdjustments(): HasMany
+    {
+        return $this->hasMany(StockAdjustment::class);
+    }
+
     public function inventoryParameter(): HasOne
     {
         return $this->hasOne(InventoryParameter::class);
@@ -82,7 +87,8 @@ class SparePart extends Model
     public function hasTransactions(): bool
     {
         return $this->incomingTransactions()->exists()
-            || $this->outgoingTransactions()->exists();
+            || $this->outgoingTransactions()->exists()
+            || $this->stockAdjustments()->exists();
     }
 
     public function scopeActive(Builder $query): Builder

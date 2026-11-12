@@ -67,21 +67,23 @@
             </div>
             <div class="table-responsive">
                 <table class="table">
-                    <thead><tr><th>Tanggal</th><th>No. transaksi</th><th>Unique code</th><th>Die no.</th><th class="num">Qty</th><th>PIC</th><th>Penggunaan</th><th>Dicatat oleh</th></tr></thead>
+                    <thead><tr><th>Tanggal</th><th>No. transaksi</th><th>Unique code</th><th>Die no.</th><th class="num">Qty</th><th>PIC</th><th>Penggunaan</th><th>Dicatat oleh</th><th>Status</th><th></th></tr></thead>
                     <tbody>
                     @forelse ($transactions as $t)
-                        <tr>
+                        <tr class="{{ $t->isCancelled() ? 'row-cancelled' : '' }}">
                             <td>{{ Format::date($t->transaction_date) }}</td>
-                            <td class="mono">{{ $t->transaction_code }}</td>
+                            <td class="mono strike">{{ $t->transaction_code }}</td>
                             <td class="mono">{{ $t->sparePart->unique_code }}</td>
                             <td class="mono">{{ $t->die_number ?? '—' }}</td>
                             <td class="num">{{ $t->quantity }}</td>
                             <td>{{ $t->pic_name ?? '—' }}</td>
                             <td class="wrap text-muted">{{ $t->usage_description ?? '—' }}</td>
                             <td>{{ $t->user->name }}</td>
+                            <td>@if ($t->isCancelled())<x-status-badge status="cancelled" title="{{ $t->cancel_reason }} — {{ $t->canceller?->name }}, {{ \App\Support\Format::datetime($t->cancelled_at) }}" />@else<span class="text-muted">Berlaku</span>@endif</td>
+                            <td class="num">@include('partials.cancel-modal', ['t' => $t, 'route' => 'outgoing.cancel'])</td>
                         </tr>
                     @empty
-                        <tr class="empty-row"><td colspan="8">Belum ada barang keluar.</td></tr>
+                        <tr class="empty-row"><td colspan="10">Belum ada barang keluar.</td></tr>
                     @endforelse
                     </tbody>
                 </table>

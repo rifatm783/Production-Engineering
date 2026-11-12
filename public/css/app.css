@@ -120,7 +120,11 @@ body { line-height: 1.45; }
 .st-safe, .st-active, .st-approved { background: #E3F2EA; color: #17603C; }
 .st-insufficient, .st-inactive, .st-out { background: #E9ECF1; color: #454E5E; }
 .st-in, .st-calculated { background: #E4ECF8; color: var(--pe-blue); }
-.st-initial { background: #E3F2EA; color: #17603C; }
+.st-initial, .st-match { background: #E3F2EA; color: #17603C; }
+.st-cancel_in, .st-cancel_out, .st-cancelled { background: #FCE4E2; color: #A51C12; }
+.st-adjustment, .st-diff { background: #FFF0CC; color: #744B00; }
+tr.row-cancelled td { color: #8A93A3; }
+tr.row-cancelled td.strike { text-decoration: line-through; }
 
 /* ---------- Form & tombol ---------- */
 .form-label { font-size: 12.5px; font-weight: 500; margin-bottom: 6px; color: var(--pe-ink-2); }
@@ -201,3 +205,4 @@ body { line-height: 1.45; }
   .side, .topbar, .no-print { display: none !important; }
   .content { padding: 0; }
 }
+[hidden] { display: none !important; }

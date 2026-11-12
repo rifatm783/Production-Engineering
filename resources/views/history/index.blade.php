@@ -24,6 +24,9 @@
                 <option value="in" @selected(($filters['type'] ?? '') === 'in')>Barang masuk</option>
                 <option value="out" @selected(($filters['type'] ?? '') === 'out')>Barang keluar</option>
                 <option value="initial" @selected(($filters['type'] ?? '') === 'initial')>Stok awal</option>
+                <option value="adjustment" @selected(($filters['type'] ?? '') === 'adjustment')>Penyesuaian opname</option>
+                <option value="cancel_in" @selected(($filters['type'] ?? '') === 'cancel_in')>Batal masuk</option>
+                <option value="cancel_out" @selected(($filters['type'] ?? '') === 'cancel_out')>Batal keluar</option>
             </select>
         </div>
         <div class="actions"><button class="btn btn-primary" type="submit">Terapkan</button><a class="btn btn-outline-secondary" href="{{ route('history.index') }}">Reset</a></div>
@@ -40,7 +43,7 @@
                     <td class="mono">{{ $m->sparePart->unique_code }}</td>
                     <td>{{ $m->sparePart->part_name }}</td>
                     <td><x-status-badge :status="$m->transaction_type" /></td>
-                    <td class="num fw-semibold">{{ $m->transaction_type === 'out' ? '−' : '+' }}{{ $m->quantity }}</td>
+                    <td class="num fw-semibold">{{ $m->isDecrease() ? '−' : '+' }}{{ $m->quantity }}</td>
                     <td class="num">{{ $m->stock_before }}</td>
                     <td class="num">{{ $m->stock_after }}</td>
                     <td>{{ $m->user->name }}</td>

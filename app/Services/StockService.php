@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\IncomingTransaction;
 use App\Models\OutgoingTransaction;
 use App\Models\SparePart;
+use App\Models\StockAdjustment;
 use App\Models\StockMovement;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -138,6 +139,99 @@ class StockService
         }, 3);
     }
 
+    /**
+     * Membatalkan transaksi barang masuk yang salah input.
+     * Transaksi tidak dihapus; stok dikembalikan dengan pergerakan pembalik.
+     */
+    public function cancelIncoming(IncomingTransaction $trx, string $reason): IncomingTransaction
+    {
+        return DB::transaction(function () use ($trx, $reason) {
+            $trx = IncomingTransaction::whereKey($trx->id)->lockForUpdate()->firstOrFail();
+            $this->ensureNotCancelled($trx);
+            $part = SparePart::whereKey($trx->spare_part_id)->lockForUpdate()->firstOrFail();
+
+            if ($part->current_stock < $trx->quantity) {
+                throw ValidationException::withMessages([
+                    'reason' => "Tidak dapat dibatalkan: stok {$part->unique_code} tinggal {$part->current_stock} {$part->unit}, sedangkan transaksi ini {$trx->quantity} {$part->unit} (barangnya sudah terpakai). Batalkan dulu barang keluar terkait atau lakukan stock opname.",
+                ]);
+            }
+
+            $this->markCancelled($trx, $reason);
+            $m = $this->move($part, StockMovement::TYPE_CANCEL_IN, $trx->id, now(), $trx->quantity, $part->current_stock - $trx->quantity);
+            ActivityLogger::log('incoming.cancel', "Membatalkan barang masuk {$trx->transaction_code} ({$part->unique_code} {$trx->quantity}, stok {$m->stock_before} → {$m->stock_after}). Alasan: {$reason}", $trx);
+
+            return $trx;
+        });
+    }
+
+    /** Membatalkan transaksi barang keluar yang salah input. */
+    public function cancelOutgoing(OutgoingTransaction $trx, string $reason): OutgoingTransaction
+    {
+        return DB::transaction(function () use ($trx, $reason) {
+            $trx = OutgoingTransaction::whereKey($trx->id)->lockForUpdate()->firstOrFail();
+            $this->ensureNotCancelled($trx);
+            $part = SparePart::whereKey($trx->spare_part_id)->lockForUpdate()->firstOrFail();
+
+            $this->markCancelled($trx, $reason);
+            $m = $this->move($part, StockMovement::TYPE_CANCEL_OUT, $trx->id, now(), $trx->quantity, $part->current_stock + $trx->quantity);
+            ActivityLogger::log('outgoing.cancel', "Membatalkan barang keluar {$trx->transaction_code} ({$part->unique_code} {$trx->quantity}, stok {$m->stock_before} → {$m->stock_after}). Alasan: {$reason}", $trx);
+
+            return $trx;
+        });
+    }
+
+    /**
+     * Stock opname: menyesuaikan stok sistem dengan hasil hitung fisik.
+     * Selalu tercatat (termasuk yang cocok) agar akurasi catatan dapat diukur;
+     * pergerakan stok hanya dibuat bila ada selisih.
+     */
+    public function adjust(int $sparePartId, int $physical, string $date, ?string $notes = null, ?string $batch = null): StockAdjustment
+    {
+        return DB::transaction(function () use ($sparePartId, $physical, $date, $notes, $batch) {
+            $part = SparePart::whereKey($sparePartId)->lockForUpdate()->first();
+            if (! $part) {
+                throw ValidationException::withMessages(['spare_part_id' => 'Spare part tidak terdaftar.']);
+            }
+            $d = Carbon::parse($date);
+            $diff = $physical - $part->current_stock;
+
+            $adj = StockAdjustment::create([
+                'adjustment_code' => $this->nextCode('SO', StockAdjustment::class, $d, 'adjustment_code'),
+                'spare_part_id' => $part->id,
+                'adjustment_date' => $d->toDateString(),
+                'system_stock' => $part->current_stock,
+                'physical_stock' => $physical,
+                'difference' => $diff,
+                'batch_code' => $batch,
+                'notes' => $notes,
+                'user_id' => Auth::id(),
+            ]);
+
+            if ($diff !== 0) {
+                $this->move($part, StockMovement::TYPE_ADJUSTMENT, $adj->id, $d, abs($diff), $physical);
+                ActivityLogger::log('opname.adjust', "Stock opname {$adj->adjustment_code}: {$part->unique_code} sistem {$adj->system_stock} → fisik {$physical} (selisih ".($diff > 0 ? '+' : '')."{$diff}).", $adj);
+            }
+
+            return $adj;
+        }, 3);
+    }
+
+    private function ensureNotCancelled($trx): void
+    {
+        if ($trx->cancelled_at) {
+            throw ValidationException::withMessages(['reason' => "Transaksi {$trx->transaction_code} sudah dibatalkan sebelumnya."]);
+        }
+    }
+
+    private function markCancelled($trx, string $reason): void
+    {
+        $trx->forceFill([
+            'cancelled_at' => now(),
+            'cancelled_by' => Auth::id(),
+            'cancel_reason' => $reason,
+        ])->save();
+    }
+
     private function lockActivePart(int $id): SparePart
     {
         $part = SparePart::whereKey($id)->lockForUpdate()->first();
@@ -171,15 +265,15 @@ class StockService
     }
 
     /** Nomor transaksi berurutan per tanggal: BM-20261112-0001. */
-    private function nextCode(string $prefix, string $model, Carbon $date): string
+    private function nextCode(string $prefix, string $model, Carbon $date, string $column = 'transaction_code'): string
     {
         $base = $prefix.'-'.$date->format('Ymd').'-';
 
         $last = $model::query()
-            ->where('transaction_code', 'like', $base.'%')
+            ->where($column, 'like', $base.'%')
             ->lockForUpdate()
-            ->orderByDesc('transaction_code')
-            ->value('transaction_code');
+            ->orderByDesc($column)
+            ->value($column);
 
         $next = $last ? ((int) substr($last, -4)) + 1 : 1;
 

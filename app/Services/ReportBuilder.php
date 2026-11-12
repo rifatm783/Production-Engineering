@@ -23,6 +23,7 @@ class ReportBuilder
         'empty' => ['Stok kosong', 'Spare part aktif dengan stok 0', false],
         'below_rop' => ['Di bawah ROP', 'Stok ≤ Reorder Point', false],
         'history' => ['Riwayat transaksi', 'Kartu stok seluruh pergerakan', true],
+        'opname' => ['Stock opname', 'Hasil hitung fisik dan selisihnya', true],
     ];
 
     public static function title(string $type): string
@@ -49,6 +50,7 @@ class ReportBuilder
             'incoming' => $this->incoming($from, $to, $q),
             'outgoing' => $this->outgoing($from, $to, $q),
             'history' => $this->history($from, $to, $q),
+            'opname' => $this->opname($from, $to, $q),
         };
     }
 
@@ -83,7 +85,7 @@ class ReportBuilder
 
     private function incoming(?string $from, ?string $to, ?string $q): array
     {
-        $query = IncomingTransaction::query()->with(['sparePart', 'user'])
+        $query = IncomingTransaction::query()->valid()->with(['sparePart', 'user'])
             ->when($from, fn ($b) => $b->whereDate('transaction_date', '>=', $from))
             ->when($to, fn ($b) => $b->whereDate('transaction_date', '<=', $to))
             ->when($q, fn ($b) => $b->whereHas('sparePart', fn ($s) => $s->search($q)))
@@ -105,7 +107,7 @@ class ReportBuilder
 
     private function outgoing(?string $from, ?string $to, ?string $q): array
     {
-        $query = OutgoingTransaction::query()->with(['sparePart', 'user'])
+        $query = OutgoingTransaction::query()->valid()->with(['sparePart', 'user'])
             ->when($from, fn ($b) => $b->whereDate('transaction_date', '>=', $from))
             ->when($to, fn ($b) => $b->whereDate('transaction_date', '<=', $to))
             ->when($q, fn ($b) => $b->whereHas('sparePart', fn ($s) => $s->search($q)))
@@ -125,6 +127,29 @@ class ReportBuilder
         ];
     }
 
+    private function opname(?string $from, ?string $to, ?string $q): array
+    {
+        $query = \App\Models\StockAdjustment::query()->with(['sparePart', 'user'])
+            ->when($from, fn ($b) => $b->whereDate('adjustment_date', '>=', $from))
+            ->when($to, fn ($b) => $b->whereDate('adjustment_date', '<=', $to))
+            ->when($q, fn ($b) => $b->whereHas('sparePart', fn ($s) => $s->search($q)))
+            ->orderByDesc('adjustment_date')->orderByDesc('id');
+
+        return [
+            'title' => self::title('opname'),
+            'columns' => [
+                ['No. opname', 'l'], ['Tanggal', 'l'], ['Unique code', 'l'], ['Nama spare part', 'l'],
+                ['Stok sistem', 'r'], ['Stok fisik', 'r'], ['Selisih', 'r'], ['Hasil', 'l'], ['Keterangan', 'l'], ['Petugas', 'l'],
+            ],
+            'query' => $query,
+            'map' => fn ($a) => [
+                $a->adjustment_code, Format::date($a->adjustment_date), $a->sparePart->unique_code, $a->sparePart->part_name,
+                $a->system_stock, $a->physical_stock, ($a->difference > 0 ? '+' : '').$a->difference,
+                $a->difference === 0 ? 'Sesuai' : 'Selisih', $a->notes ?? '—', $a->user->name,
+            ],
+        ];
+    }
+
     private function history(?string $from, ?string $to, ?string $q): array
     {
         $query = HistoryQuery::make(['from' => $from, 'to' => $to, 'code' => $q]);
@@ -138,7 +163,7 @@ class ReportBuilder
             'query' => $query,
             'map' => fn ($m) => [
                 $m->reference_code, Format::date($m->movement_date), $m->sparePart->unique_code, $m->sparePart->part_name,
-                StockMovement::TYPE_LABELS[$m->transaction_type], $m->quantity, $m->stock_before, $m->stock_after,
+                StockMovement::TYPE_LABELS[$m->transaction_type], ($m->isDecrease() ? -1 : 1) * $m->quantity, $m->stock_before, $m->stock_after,
                 $m->user->name, Format::datetime($m->created_at),
             ],
         ];

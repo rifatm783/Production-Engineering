@@ -62,21 +62,23 @@
             </div>
             <div class="table-responsive">
                 <table class="table">
-                    <thead><tr><th>Tanggal</th><th>No. transaksi</th><th>Unique code</th><th>Nama</th><th class="num">Qty</th><th class="num">Lead time</th><th>Dokumen</th><th>Dicatat oleh</th></tr></thead>
+                    <thead><tr><th>Tanggal</th><th>No. transaksi</th><th>Unique code</th><th>Nama</th><th class="num">Qty</th><th class="num">Lead time</th><th>Dokumen</th><th>Dicatat oleh</th><th>Status</th><th></th></tr></thead>
                     <tbody>
                     @forelse ($transactions as $t)
-                        <tr>
+                        <tr class="{{ $t->isCancelled() ? 'row-cancelled' : '' }}">
                             <td>{{ Format::date($t->transaction_date) }}</td>
-                            <td class="mono">{{ $t->transaction_code }}</td>
+                            <td class="mono strike">{{ $t->transaction_code }}</td>
                             <td class="mono">{{ $t->sparePart->unique_code }}</td>
                             <td>{{ $t->sparePart->part_name }}</td>
                             <td class="num">{{ $t->quantity }}</td>
                             <td class="num">{{ $t->lead_time_days ? $t->lead_time_days.' hk' : '—' }}</td>
                             <td class="mono text-muted">{{ $t->document_reference ?? '—' }}</td>
                             <td>{{ $t->user->name }}</td>
+                            <td>@if ($t->isCancelled())<x-status-badge status="cancelled" title="{{ $t->cancel_reason }} — {{ $t->canceller?->name }}, {{ \App\Support\Format::datetime($t->cancelled_at) }}" />@else<span class="text-muted">Berlaku</span>@endif</td>
+                            <td class="num">@include('partials.cancel-modal', ['t' => $t, 'route' => 'incoming.cancel'])</td>
                         </tr>
                     @empty
-                        <tr class="empty-row"><td colspan="8">Belum ada barang masuk.</td></tr>
+                        <tr class="empty-row"><td colspan="10">Belum ada barang masuk.</td></tr>
                     @endforelse
                     </tbody>
                 </table>
