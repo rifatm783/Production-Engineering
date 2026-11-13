@@ -36,7 +36,10 @@
                         <tbody>
                         @foreach ($plan['update'] as $u)
                             @foreach ($u['changes'] as $field => [$old, $new])
-                                <tr><td class="mono">{{ $loop->first ? $u['unique_code'] : '' }}</td><td>{{ $fields[$field] }}</td><td class="text-muted"><s>{{ $old ?? '—' }}</s></td><td class="fw-medium">{{ $new ?? '—' }}</td></tr>
+                                <tr><td class="mono">{{ $loop->first ? $u['unique_code'] : '' }}</td><td>{{ $fields[$field] }}</td>@php
+                                    $fmt = fn ($v) => $field === 'unit_price' ? \App\Support\Format::rupiah($v) : ($field === 'criticality' ? (\App\Models\SparePart::CRITICALITY_LABELS[$v] ?? '—') : ($v ?? '—'));
+                                @endphp
+                                <td class="text-muted"><s>{{ $fmt($old) }}</s></td><td class="fw-medium">{{ $fmt($new) }}</td></tr>
                             @endforeach
                         @endforeach
                         </tbody>
@@ -48,10 +51,10 @@
                 <h3 class="eyebrow mt-2 mb-2">Spare part baru ({{ count($plan['new']) }})</h3>
                 <div class="table-responsive border rounded" style="max-height:320px">
                     <table class="table">
-                        <thead><tr><th>Unique code</th><th>Part code</th><th>Nama</th><th>Die no.</th><th class="num">Stok awal</th></tr></thead>
+                        <thead><tr><th>Unique code</th><th>Part code</th><th>Nama</th><th>Die no.</th><th class="num">Stok awal</th><th class="num">Harga</th><th>Kritis</th></tr></thead>
                         <tbody>
                         @foreach ($plan['new'] as $n)
-                            <tr><td class="mono">{{ $n['unique_code'] }}</td><td class="mono">{{ $n['part_code'] }}</td><td>{{ $n['part_name'] }}</td><td class="mono">{{ $n['die_number'] ?? '—' }}</td><td class="num">{{ $n['initial_stock'] }}</td></tr>
+                            <tr><td class="mono">{{ $n['unique_code'] }}</td><td class="mono">{{ $n['part_code'] }}</td><td>{{ $n['part_name'] }}</td><td class="mono">{{ $n['die_number'] ?? '—' }}</td><td class="num">{{ $n['initial_stock'] }}</td><td class="num">{{ \App\Support\Format::rupiah($n['unit_price'] ?? null) }}</td><td>{{ \App\Models\SparePart::CRITICALITY_LABELS[$n['criticality'] ?? ''] ?? '—' }}</td></tr>
                         @endforeach
                         </tbody>
                     </table>
@@ -81,6 +84,7 @@
                 <div class="d-flex gap-3 flex-wrap mt-3" style="font-size:13px">
                     <a href="{{ route('spare-parts.import.template') }}">Unduh template kosong</a>
                     <a href="{{ route('spare-parts.import.template', ['isi' => 1]) }}">Unduh data master saat ini (untuk direvisi)</a>
+                    <a href="{{ route('uploads.index', ['category' => 'master_import']) }}">File import sebelumnya</a>
                 </div>
             </div>
             <div class="card-footer d-flex justify-content-end gap-2">
@@ -103,6 +107,8 @@
                         <tr><td>{{ $headers[4] }}</td><td>Opsional</td></tr>
                         <tr><td>{{ $headers[5] }}</td><td>Kosong = pcs</td></tr>
                         <tr><td>{{ $headers[6] }}</td><td>Hanya untuk part baru</td></tr>
+                        <tr><td>{{ $headers[7] }}</td><td>Opsional, angka (contoh 125000). Kosong = tidak diubah</td></tr>
+                        <tr><td>{{ $headers[8] }}</td><td>Opsional: Tinggi, Sedang, atau Rendah. Kosong = tidak diubah</td></tr>
                     </tbody>
                 </table>
             </div>

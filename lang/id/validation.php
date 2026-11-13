@@ -69,6 +69,8 @@ return [
         'file' => 'file',
         'today' => 'hari ini',
         'physical_stock' => 'stok fisik',
+        'unit_price' => 'harga satuan',
+        'criticality' => 'tingkat kritis',
         'adjustment_date' => 'tanggal opname',
         'reason' => 'alasan pembatalan',
     ],

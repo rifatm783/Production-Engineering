@@ -37,7 +37,7 @@
         </div>
         <button class="btn btn-primary" type="submit">Masuk</button>
 
-        <div class="note mt-4">Akun Operator baru dapat digunakan setelah disetujui oleh Admin/Supervisor.</div>
+        <div class="note mt-4">Akun Operator baru dapat digunakan setelah disetujui oleh Admin/Supervisor. Lupa kata sandi? Minta Admin/Supervisor mereset kata sandi Anda.</div>
         <p class="mt-4 mb-0 text-muted" style="font-size:13.5px">Belum punya akun? <a href="{{ route('register') }}">Daftar sebagai Operator</a></p>
     </form>
 @endsection

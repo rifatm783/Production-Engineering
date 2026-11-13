@@ -82,7 +82,7 @@
             @forelse ($parts as $p)
                 @php $ip = $p->inventoryParameter; @endphp
                 <tr class="{{ $selected && $selected->id === $p->id ? 'row-selected' : '' }}">
-                    <td class="mono">{{ $p->unique_code }}</td>
+                    <td class="mono"><a href="{{ route('spare-parts.show', $p->id) }}">{{ $p->unique_code }}</a></td>
                     <td>{{ $p->part_name }}</td>
                     <td class="num">{{ Format::num($ip?->average_daily_demand, 4) }}</td>
                     <td class="num">{{ Format::num($ip?->maximum_daily_demand, 4) }}</td>

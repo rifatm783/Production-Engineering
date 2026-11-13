@@ -132,6 +132,42 @@ class AccountController extends Controller
         return back()->with('success', "Akun {$snapshot['username']} dihapus permanen.");
     }
 
+    /**
+     * Operator lupa kata sandi: Admin membuat kata sandi sementara yang
+     * ditampilkan satu kali. Operator wajib menggantinya saat login.
+     */
+    public function resetPassword(User $user): RedirectResponse
+    {
+        $this->ensureOperator($user);
+        abort_unless(in_array($user->status, [User::STATUS_ACTIVE, User::STATUS_INACTIVE], true), 422,
+            'Kata sandi hanya dapat direset untuk akun aktif atau nonaktif.');
+
+        $temporary = self::temporaryPassword();
+        $user->forceFill(['password' => $temporary, 'must_change_password' => true, 'remember_token' => null])->save();
+        DB::table('sessions')->where('user_id', $user->id)->delete();
+        ActivityLogger::log('account.reset_password', "Mereset kata sandi akun {$user->name} ({$user->username}).", $user);
+
+        return back()->with('success', "Kata sandi {$user->username} sudah direset.")
+            ->with('temp_password', ['username' => $user->username, 'password' => $temporary]);
+    }
+
+    /** 10 karakter tanpa huruf/angka yang mirip (0/O, 1/l/I). */
+    private static function temporaryPassword(): string
+    {
+        $letters = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ';
+        $digits = '23456789';
+        $chars = [];
+        for ($i = 0; $i < 7; $i++) {
+            $chars[] = $letters[random_int(0, strlen($letters) - 1)];
+        }
+        for ($i = 0; $i < 3; $i++) {
+            $chars[] = $digits[random_int(0, strlen($digits) - 1)];
+        }
+        shuffle($chars);
+
+        return implode('', $chars);
+    }
+
     private function ensureOperator(User $user): void
     {
         abort_unless($user->role === User::ROLE_OPERATOR, 422, 'Hanya akun Operator yang dapat dikelola di halaman ini.');

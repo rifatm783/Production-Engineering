@@ -40,6 +40,7 @@ class User extends Authenticatable
         'password',
         'role',
         'status',
+        'must_change_password',
     ];
 
     protected $hidden = [
@@ -52,6 +53,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'must_change_password' => 'boolean',
         ];
     }
 
@@ -97,7 +99,8 @@ class User extends Authenticatable
             || OutgoingTransaction::where('user_id', $this->id)->orWhere('cancelled_by', $this->id)->exists()
             || StockMovement::where('user_id', $this->id)->exists()
             || StockAdjustment::where('user_id', $this->id)->exists()
-            || AccountApproval::where('approved_by', $this->id)->exists();
+            || AccountApproval::where('approved_by', $this->id)->exists()
+            || Upload::where('user_id', $this->id)->exists();
     }
 
     public function approvals(): HasMany

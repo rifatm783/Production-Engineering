@@ -13,10 +13,12 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OutgoingTransactionController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\SettingController;
 use App\Http\Controllers\SparePartController;
 use App\Http\Controllers\SparePartImportController;
 use App\Http\Controllers\StockOpnameController;
 use App\Http\Controllers\TransactionCancellationController;
+use App\Http\Controllers\UploadController;
 use Illuminate\Support\Facades\Route;
 
 // Tamu (belum login)
@@ -28,7 +30,7 @@ Route::middleware('guest')->group(function () {
 });
 
 // Pengguna yang sudah login dan akunnya aktif (Admin/Supervisor & Operator)
-Route::middleware(['auth', 'active'])->group(function () {
+Route::middleware(['auth', 'active', 'password.changed'])->group(function () {
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
 
     Route::redirect('/', '/dashboard');
@@ -42,7 +44,6 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/spare-part/import/template', [SparePartImportController::class, 'template'])->name('spare-parts.import.template');
     Route::patch('/spare-part/{sparePart}/status', [SparePartController::class, 'toggleStatus'])->name('spare-parts.toggle');
     Route::resource('spare-part', SparePartController::class)
-        ->except('show')
         ->parameters(['spare-part' => 'sparePart'])
         ->names('spare-parts');
 
@@ -70,6 +71,13 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/laporan/unduh/{format}', [ReportController::class, 'export'])
         ->whereIn('format', ['excel', 'pdf'])->name('reports.export');
 
+    // Berkas unggahan (arsip semua file yang diunggah, dapat diperiksa ulang)
+    Route::get('/berkas-unggahan', [UploadController::class, 'index'])->name('uploads.index');
+    Route::post('/berkas-unggahan', [UploadController::class, 'store'])->middleware('throttle:30,1')->name('uploads.store');
+    Route::get('/berkas-unggahan/{upload}', [UploadController::class, 'show'])->name('uploads.show');
+    Route::get('/berkas-unggahan/{upload}/unduh', [UploadController::class, 'download'])->name('uploads.download');
+    Route::get('/berkas-unggahan/{upload}/lihat', [UploadController::class, 'raw'])->name('uploads.raw');
+
     // Profil
     Route::get('/profil', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profil', [ProfileController::class, 'update'])->name('profile.update');
@@ -77,12 +85,15 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     // Khusus Admin/Supervisor
     Route::middleware('admin')->group(function () {
+        Route::delete('/berkas-unggahan/{upload}', [UploadController::class, 'destroy'])->name('uploads.destroy');
         Route::get('/manajemen-akun', [AccountController::class, 'index'])->name('accounts.index');
         Route::post('/manajemen-akun/{user}/setujui', [AccountController::class, 'approve'])->name('accounts.approve');
         Route::post('/manajemen-akun/{user}/tolak', [AccountController::class, 'reject'])->name('accounts.reject');
         Route::post('/manajemen-akun/{user}/nonaktifkan', [AccountController::class, 'deactivate'])->name('accounts.deactivate');
         Route::post('/manajemen-akun/{user}/aktifkan', [AccountController::class, 'activate'])->name('accounts.activate');
         Route::delete('/manajemen-akun/{user}', [AccountController::class, 'destroy'])->name('accounts.destroy');
+        Route::post('/pengaturan/batas-stok', [SettingController::class, 'lowStock'])->name('settings.low-stock');
+        Route::post('/manajemen-akun/{user}/reset-sandi', [AccountController::class, 'resetPassword'])->name('accounts.reset-password');
         Route::get('/audit-trail', AuditTrailController::class)->name('audit.index');
         Route::post('/barang-masuk/{incoming}/batal', [TransactionCancellationController::class, 'incoming'])->name('incoming.cancel');
         Route::post('/barang-keluar/{outgoing}/batal', [TransactionCancellationController::class, 'outgoing'])->name('outgoing.cancel');

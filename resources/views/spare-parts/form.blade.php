@@ -69,6 +69,30 @@
                     <div class="col-12"><div class="note">Stok saat ini: <b>{{ $part->current_stock }} {{ $part->unit }}</b> (berubah otomatis dari transaksi).</div></div>
                 @endif
             </div>
+            <div class="card-header border-top"><h2>Harga &amp; tingkat kritis</h2><span class="text-muted" style="font-size:12px">Opsional, dapat diisi kapan saja</span></div>
+            <div class="card-body row g-3">
+                <div class="col-md-6">
+                    <label class="form-label" for="unit_price">Harga satuan</label>
+                    <div class="input-group">
+                        <span class="input-group-text">Rp</span>
+                        <input class="form-control text-end @error('unit_price') is-invalid @enderror" id="unit_price" name="unit_price" type="number" min="0" step="0.01"
+                               value="{{ old('unit_price', $part->unit_price !== null ? rtrim(rtrim((string) $part->unit_price, '0'), '.') : '') }}" placeholder="Belum diisi">
+                        @error('unit_price')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+                    <div class="form-text">Harga per {{ $part->unit ?: 'satuan' }}.@if ($part->price_updated_at) Terakhir diubah {{ \App\Support\Format::datetime($part->price_updated_at) }}.@endif</div>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="criticality">Tingkat kritis</label>
+                    <select class="form-select @error('criticality') is-invalid @enderror" id="criticality" name="criticality">
+                        <option value="">Belum ditentukan</option>
+                        @foreach (\App\Models\SparePart::CRITICALITY_LABELS as $k => $label)
+                            <option value="{{ $k }}" @selected(old('criticality', $part->criticality) === $k)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                    @error('criticality')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    <div class="form-text">Tinggi = mesin/die berhenti bila part ini habis.</div>
+                </div>
+            </div>
             <div class="card-footer d-flex justify-content-between gap-2 flex-wrap">
                 <div>
                     @if ($part->exists && ! $locked)
@@ -95,6 +119,7 @@
                     <li><b>Unique code</b> harus unik di seluruh sistem. Kode yang sudah terdaftar akan ditolak.</li>
                     <li><b>Stok awal</b> dicatat sebagai pergerakan pertama di kartu stok.</li>
                     <li><b>Stok saat ini</b> tidak diisi di sini. Nilainya berubah otomatis dari barang masuk dan barang keluar.</li>
+                    <li><b>Harga</b> dan <b>tingkat kritis</b> boleh dikosongkan dan diisi belakangan. Untuk mengisi banyak part sekaligus, pakai <a href="{{ route('spare-parts.import') }}">Import Excel</a>.</li>
                     <li>Setiap penyimpanan tercatat di audit trail: siapa, kapan, dan data sebelum/sesudah.</li>
                 </ul>
             </div>

@@ -15,7 +15,8 @@ class MonitoringController extends Controller
 
         $base = fn () => SparePart::query()->withStockStatus()->active()
             ->search($request->input('q'))
-            ->when($request->input('die'), fn ($q, $v) => $q->where('spare_parts.die_number', $v));
+            ->when($request->input('die'), fn ($q, $v) => $q->where('spare_parts.die_number', $v))
+            ->tap(fn ($q) => SparePart::applyCriticalityFilter($q, $request->input('crit')));
 
         $counts = [];
         foreach ($statuses as $s) {
@@ -26,8 +27,11 @@ class MonitoringController extends Controller
         $query = $base()->when(in_array($status, $statuses, true), fn ($q) => $q->whereStockStatus($status));
         if ($request->input('sort') === 'code') {
             $query->orderBy('spare_parts.unique_code');
+        } elseif ($request->input('sort') === 'crit') {
+            $query->orderByRaw(SparePart::criticalityOrderSql())->orderByRaw(SparePart::statusOrderSql())->orderBy('spare_parts.unique_code');
         } else {
-            $query->orderByRaw(SparePart::statusOrderSql())->orderBy('spare_parts.current_stock')->orderBy('spare_parts.unique_code');
+            $query->orderByRaw(SparePart::statusOrderSql())->orderByRaw(SparePart::criticalityOrderSql())
+                ->orderBy('spare_parts.current_stock')->orderBy('spare_parts.unique_code');
         }
 
         return view('monitoring.index', [
@@ -35,6 +39,7 @@ class MonitoringController extends Controller
             'counts' => $counts,
             'status' => $status,
             'dies' => SparePart::active()->whereNotNull('die_number')->distinct()->orderBy('die_number')->pluck('die_number'),
+            'lowThreshold' => \App\Models\Setting::lowStockThreshold(),
             'lastCalculated' => \App\Models\InventoryParameter::max('calculated_at'),
         ]);
     }

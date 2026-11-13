@@ -21,10 +21,16 @@ class ReportBuilder
         'incoming' => ['Barang masuk', 'Per periode tanggal diterima', true],
         'outgoing' => ['Barang keluar', 'Per periode tanggal keluar', true],
         'empty' => ['Stok kosong', 'Spare part aktif dengan stok 0', false],
+        'low_stock' => ['Hampir habis', 'Stok tinggal sedikit, belum 0', false],
         'below_rop' => ['Di bawah ROP', 'Stok ≤ Reorder Point', false],
         'history' => ['Riwayat transaksi', 'Kartu stok seluruh pergerakan', true],
         'opname' => ['Stock opname', 'Hasil hitung fisik dan selisihnya', true],
+        'top_usage' => ['Pemakaian terbanyak', 'Peringkat jumlah keluar per periode', true],
+        'dead_stock' => ['Barang tidak bergerak', 'Ada stok, tidak keluar selama periode', true],
     ];
+
+    /** Laporan analisis memakai periode bawaan 6 bulan terakhir. */
+    public const LONG_PERIOD = ['top_usage', 'dead_stock'];
 
     public static function title(string $type): string
     {
@@ -46,11 +52,13 @@ class ReportBuilder
         $q = $f['q'] ?? null;
 
         return match ($type) {
-            'stock', 'empty', 'below_rop' => $this->stock($type, $q, $f['die'] ?? null),
+            'stock', 'empty', 'low_stock', 'below_rop' => $this->stock($type, $q, $f['die'] ?? null),
             'incoming' => $this->incoming($from, $to, $q),
             'outgoing' => $this->outgoing($from, $to, $q),
             'history' => $this->history($from, $to, $q),
             'opname' => $this->opname($from, $to, $q),
+            'top_usage' => $this->topUsage($from, $to, $q),
+            'dead_stock' => $this->deadStock($from, $to, $q),
         };
     }
 
@@ -58,9 +66,14 @@ class ReportBuilder
     {
         $query = SparePart::query()->withStockStatus()->active()->search($q)
             ->when($die, fn ($b) => $b->where('spare_parts.die_number', $die));
+        if ($type !== 'stock') {
+            $query->orderByRaw(SparePart::criticalityOrderSql());
+        }
 
         if ($type === 'empty') {
             $query->where('spare_parts.current_stock', 0);
+        } elseif ($type === 'low_stock') {
+            $query->whereStockStatus(SparePart::STOCK_LOW);
         } elseif ($type === 'below_rop') {
             $query->whereNotNull('ip.reorder_point')
                 ->where('ip.calculation_status', 'calculated')
@@ -71,13 +84,14 @@ class ReportBuilder
         return [
             'title' => self::title($type),
             'columns' => [
-                ['Unique code', 'l'], ['Part code', 'l'], ['Nama spare part', 'l'], ['Die no.', 'l'], ['Customer', 'l'],
-                ['Stok', 'r'], ['Satuan', 'l'], ['Safety stock', 'r'], ['ROP', 'r'], ['Status', 'l'],
+                ['Unique code', 'l'], ['Part code', 'l'], ['Nama spare part', 'l'], ['Die no.', 'l'], ['Customer', 'l'], ['Kritis', 'l'],
+                ['Stok', 'r'], ['Satuan', 'l'], ['Safety stock', 'r'], ['ROP', 'r'], ['Harga satuan', 'r'], ['Nilai stok', 'r'], ['Status', 'l'],
             ],
             'query' => $query,
             'map' => fn ($p) => [
-                $p->unique_code, $p->part_code, $p->part_name, $p->die_number ?? '—', $p->customer ?? '—',
+                $p->unique_code, $p->part_code, $p->part_name, $p->die_number ?? '—', $p->customer ?? '—', $p->criticalityLabel() ?? '—',
                 $p->current_stock, $p->unit, Format::num($p->safety_stock, 2), Format::num($p->reorder_point, 2),
+                Format::rupiah($p->unit_price), $p->unit_price !== null ? Format::rupiah($p->current_stock * (float) $p->unit_price) : '—',
                 SparePart::STOCK_LABELS[$p->stock_status],
             ],
         ];
@@ -165,6 +179,66 @@ class ReportBuilder
                 $m->reference_code, Format::date($m->movement_date), $m->sparePart->unique_code, $m->sparePart->part_name,
                 StockMovement::TYPE_LABELS[$m->transaction_type], ($m->isDecrease() ? -1 : 1) * $m->quantity, $m->stock_before, $m->stock_after,
                 $m->user->name, Format::datetime($m->created_at),
+            ],
+        ];
+    }
+
+    private function topUsage(?string $from, ?string $to, ?string $q): array
+    {
+        $agg = OutgoingTransaction::query()->valid()
+            ->when($from, fn ($b) => $b->whereDate('transaction_date', '>=', $from))
+            ->when($to, fn ($b) => $b->whereDate('transaction_date', '<=', $to))
+            ->selectRaw('spare_part_id, SUM(quantity) as total_out, COUNT(*) as events, MAX(transaction_date) as last_out')
+            ->groupBy('spare_part_id');
+
+        $query = SparePart::query()
+            ->joinSub($agg, 'o', 'o.spare_part_id', '=', 'spare_parts.id')
+            ->select('spare_parts.*', 'o.total_out', 'o.events', 'o.last_out')
+            ->search($q)
+            ->orderByDesc('o.total_out')->orderByDesc('o.events')->orderBy('spare_parts.unique_code');
+
+        return [
+            'title' => self::title('top_usage'),
+            'columns' => [
+                ['Unique code', 'l'], ['Part code', 'l'], ['Nama spare part', 'l'], ['Die no.', 'l'],
+                ['Jumlah keluar', 'r'], ['Frekuensi keluar', 'r'], ['Keluar terakhir', 'l'], ['Stok saat ini', 'r'], ['Satuan', 'l'],
+            ],
+            'query' => $query,
+            'map' => fn ($p) => [
+                $p->unique_code, $p->part_code, $p->part_name, $p->die_number ?? '—',
+                (int) $p->total_out, (int) $p->events.' kali', Format::date($p->last_out), $p->current_stock, $p->unit,
+            ],
+        ];
+    }
+
+    private function deadStock(?string $from, ?string $to, ?string $q): array
+    {
+        $lastOut = OutgoingTransaction::query()->valid()
+            ->selectRaw('spare_part_id, MAX(transaction_date) as last_out')->groupBy('spare_part_id');
+
+        $query = SparePart::query()->active()->search($q)
+            ->where('spare_parts.current_stock', '>', 0)
+            ->whereNotExists(function ($sub) use ($from, $to) {
+                $sub->selectRaw('1')->from('outgoing_transactions as ot')
+                    ->whereColumn('ot.spare_part_id', 'spare_parts.id')
+                    ->whereNull('ot.cancelled_at')
+                    ->when($from, fn ($b) => $b->whereDate('ot.transaction_date', '>=', $from))
+                    ->when($to, fn ($b) => $b->whereDate('ot.transaction_date', '<=', $to));
+            })
+            ->leftJoinSub($lastOut, 'lo', 'lo.spare_part_id', '=', 'spare_parts.id')
+            ->select('spare_parts.*', 'lo.last_out')
+            ->orderByDesc('spare_parts.current_stock')->orderBy('spare_parts.unique_code');
+
+        return [
+            'title' => self::title('dead_stock'),
+            'columns' => [
+                ['Unique code', 'l'], ['Part code', 'l'], ['Nama spare part', 'l'], ['Die no.', 'l'], ['Customer', 'l'],
+                ['Stok saat ini', 'r'], ['Satuan', 'l'], ['Keluar terakhir', 'l'],
+            ],
+            'query' => $query,
+            'map' => fn ($p) => [
+                $p->unique_code, $p->part_code, $p->part_name, $p->die_number ?? '—', $p->customer ?? '—',
+                $p->current_stock, $p->unit, $p->last_out ? Format::date($p->last_out) : 'Belum pernah keluar',
             ],
         ];
     }

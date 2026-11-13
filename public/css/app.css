@@ -117,6 +117,7 @@ body { line-height: 1.45; }
 .badge-st { display: inline-block; padding: 2px 8px; border-radius: 3px; font-size: 12px; font-weight: 500; white-space: nowrap; }
 .st-empty, .st-rejected { background: #FCE4E2; color: #A51C12; }
 .st-reorder, .st-pending { background: #FFF0CC; color: #744B00; }
+.st-low { background: #FFE2C7; color: #8A3B00; }
 .st-safe, .st-active, .st-approved { background: #E3F2EA; color: #17603C; }
 .st-insufficient, .st-inactive, .st-out { background: #E9ECF1; color: #454E5E; }
 .st-in, .st-calculated { background: #E4ECF8; color: var(--pe-blue); }
@@ -206,3 +207,24 @@ tr.row-cancelled td.strike { text-decoration: line-through; }
   .content { padding: 0; }
 }
 [hidden] { display: none !important; }
+
+/* Pratinjau isi Excel di menu Berkas Unggahan */
+.sheet-preview td, .sheet-preview th { white-space: nowrap; font-size: 12.5px; border-right: 1px solid var(--bs-border-color, #E3E7EE); }
+.sheet-preview th[scope=row] { position: sticky; left: 0; background: #F6F8FB; }
+.sheet-preview td, .sheet-preview th { vertical-align: middle; }
+
+/* Dashboard: fokus stok kosong & hampir habis */
+.kpi-orange { border-top: 3px solid #E0701A !important; } .kpi-orange .kpi-value { color: #8A3B00; }
+.kpi-hero .kpi-value { font-size: 2.4rem; }
+.card-alert-red { border-left: 3px solid #C8372D; }
+.card-alert-orange { border-left: 3px solid #E0701A; }
+
+/* Tingkat kritis spare part */
+.crit-high { background: #A51C12; color: #fff; }
+.crit-medium { background: #FFE2C7; color: #8A3B00; }
+.crit-low { background: #E9ECF1; color: #454E5E; }
+.table td.code-wrap { white-space: normal; overflow-wrap: anywhere; min-width: 110px; max-width: 150px; }
+.table td.name-wrap { white-space: normal; min-width: 150px; max-width: 260px; }
+@media (max-width: 1399.98px) {
+  .table > thead th, .table > tbody td { padding-left: 9px; padding-right: 9px; }
+}

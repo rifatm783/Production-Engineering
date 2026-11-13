@@ -18,9 +18,13 @@ use RuntimeException;
  */
 class SparePartImporter
 {
-    public const HEADERS = ['Unique Code', 'Part Code', 'Nama Spare Part', 'Die Number', 'Customer', 'Satuan', 'Stok Awal'];
+    public const HEADERS = ['Unique Code', 'Part Code', 'Nama Spare Part', 'Die Number', 'Customer', 'Satuan', 'Stok Awal', 'Harga Satuan (Rp)', 'Tingkat Kritis'];
 
-    public const FIELDS = ['part_code' => 'Part code', 'part_name' => 'Nama', 'die_number' => 'Die number', 'customer' => 'Customer', 'unit' => 'Satuan'];
+    /** 7 kolom pertama wajib; Harga & Tingkat Kritis boleh tidak ada (file template lama tetap diterima). */
+    private const REQUIRED_HEADERS = 7;
+
+    public const FIELDS = ['part_code' => 'Part code', 'part_name' => 'Nama', 'die_number' => 'Die number', 'customer' => 'Customer', 'unit' => 'Satuan',
+        'unit_price' => 'Harga satuan', 'criticality' => 'Tingkat kritis'];
 
     public function __construct(private StockService $stock) {}
 
@@ -36,18 +40,21 @@ class SparePartImporter
 
         $header = array_map(fn ($h) => mb_strtolower(trim((string) $h)), $rows[0] ?? []);
         $expected = array_map('mb_strtolower', self::HEADERS);
-        if (array_slice($header, 0, count($expected)) !== $expected) {
+        $required = array_slice($expected, 0, self::REQUIRED_HEADERS);
+        if (array_slice($header, 0, self::REQUIRED_HEADERS) !== $required) {
             $plan['errors'][] = 'Baris judul tidak sesuai template. Urutan kolom harus: '.implode(', ', self::HEADERS).'.';
 
             return $plan;
         }
+        $hasPrice = ($header[7] ?? '') === $expected[7];
+        $hasCrit = ($header[8] ?? '') === $expected[8];
 
         $existing = SparePart::all()->keyBy(fn ($p) => mb_strtolower($p->unique_code));
         $seen = [];
 
         foreach (array_slice($rows, 1) as $i => $row) {
             $line = $i + 2;
-            $row = array_map(fn ($v) => is_string($v) ? trim(preg_replace('/\s+/', ' ', $v)) : $v, array_pad($row, 7, null));
+            $row = array_map(fn ($v) => is_string($v) ? trim(preg_replace('/\s+/', ' ', $v)) : $v, array_pad($row, 9, null));
             if (count(array_filter($row, fn ($v) => $v !== null && $v !== '')) === 0) {
                 continue;
             }
@@ -62,6 +69,16 @@ class SparePartImporter
                 'unit' => $str($row[5]) ?? 'pcs',
                 'initial_stock' => $row[6] === null || $row[6] === '' ? 0 : $row[6],
             ];
+            // Kolom harga/kritis yang kosong berarti "tidak diubah".
+            $price = $hasPrice ? self::parsePrice($row[7]) : null;
+            $critRaw = $hasCrit ? mb_strtolower(trim((string) $row[8])) : '';
+            $crit = $critRaw === '' ? null : (SparePart::CRITICALITY_ALIASES[$critRaw] ?? false);
+            if ($price === false) {
+                $plan['errors'][] = "Baris {$line}: Harga Satuan harus berupa angka ≥ 0 (contoh 125000).";
+            }
+            if ($crit === false) {
+                $plan['errors'][] = "Baris {$line}: Tingkat Kritis harus Tinggi, Sedang, atau Rendah.";
+            }
 
             $v = Validator::make($data, [
                 'unique_code' => ['required', 'max:50'],
@@ -84,14 +101,26 @@ class SparePartImporter
                 $plan['errors'][] = "Baris {$line}: Unique Code {$data['unique_code']} ganda di dalam file (juga di baris {$seen[$key]}).";
             }
             $seen[$key] = $line;
-            if ($v->fails() || $key === '') {
+            if ($v->fails() || $key === '' || $price === false || $crit === false) {
                 continue;
             }
 
             $data['initial_stock'] = (int) $data['initial_stock'];
+            $optional = array_filter(['unit_price' => $price, 'criticality' => $crit], fn ($x) => $x !== null);
             if ($part = $existing[$key] ?? null) {
                 $changes = [];
                 foreach (array_keys(self::FIELDS) as $f) {
+                    if (in_array($f, ['unit_price', 'criticality'], true)) {
+                        if (! array_key_exists($f, $optional)) {
+                            continue;
+                        }
+                        $old = $f === 'unit_price' && $part->unit_price !== null ? (float) $part->unit_price : $part->{$f};
+                        if ($old !== $optional[$f]) {
+                            $changes[$f] = [$old, $optional[$f]];
+                        }
+
+                        continue;
+                    }
                     if ((string) $part->{$f} !== (string) $data[$f]) {
                         $changes[$f] = [$part->{$f}, $data[$f]];
                     }
@@ -102,7 +131,7 @@ class SparePartImporter
                     $plan['same']++;
                 }
             } else {
-                $plan['new'][] = $data + ['status' => SparePart::STATUS_ACTIVE];
+                $plan['new'][] = $data + $optional + ['status' => SparePart::STATUS_ACTIVE];
             }
         }
 
@@ -111,6 +140,29 @@ class SparePartImporter
         }
 
         return $plan;
+    }
+
+    /** Angka harga dari Excel: 125000, "125.000", "Rp 125.000", "12.500,50". false = tidak valid, null = kosong. */
+    public static function parsePrice(mixed $v): float|false|null
+    {
+        if ($v === null || $v === '') {
+            return null;
+        }
+        if (is_int($v) || is_float($v)) {
+            return $v >= 0 ? round((float) $v, 2) : false;
+        }
+        $s = preg_replace('/^rp\.?\s*/i', '', trim((string) $v));
+        $s = str_replace(' ', '', $s);
+        if (preg_match('/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/', $s) || preg_match('/^\d+,\d{1,2}$/', $s)) {
+            $s = str_replace(['.', ','], ['', '.'], $s);   // format Indonesia
+        } elseif (preg_match('/^\d{1,3}(,\d{3})+(\.\d{1,2})?$/', $s)) {
+            $s = str_replace(',', '', $s);                  // format Inggris
+        }
+        if (! is_numeric($s) || (float) $s < 0) {
+            return false;
+        }
+
+        return round((float) $s, 2);
     }
 
     /** @return array{new:int, update:int} */

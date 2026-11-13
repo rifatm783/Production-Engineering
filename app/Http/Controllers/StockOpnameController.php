@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\SparePart;
 use App\Models\StockAdjustment;
+use App\Models\Upload;
 use App\Services\ActivityLogger;
 use App\Services\StockService;
+use App\Services\UploadArchive;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -101,16 +103,22 @@ class StockOpnameController extends Controller
     }
 
     /** Upload hasil opname massal. Semua baris diperiksa dulu; satu kesalahan = tidak ada yang disimpan. */
-    public function import(Request $request): RedirectResponse
+    public function import(Request $request, UploadArchive $archive): RedirectResponse
     {
         $request->validate([
             'file' => ['required', 'file', 'mimes:xlsx,xls', 'max:5120'],
             'adjustment_date' => ['required', 'date', 'before_or_equal:today'],
         ]);
+        $reject = function (string $summary) use ($archive, $request): void {
+            $archive->store($request->file('file'), Upload::CAT_OPNAME, Upload::ST_REJECTED, $summary,
+                null, 'Tanggal opname '.$request->input('adjustment_date'));
+        };
 
         try {
             $rows = IOFactory::load($request->file('file')->getRealPath())->getActiveSheet()->toArray(null, true, false, false);
         } catch (\Throwable $e) {
+            $reject('File tidak dapat dibaca sebagai Excel.');
+
             return back()->with('error', 'File tidak dapat dibaca. Gunakan lembar kerja opname yang diunduh dari halaman ini.');
         }
 
@@ -119,6 +127,8 @@ class StockOpnameController extends Controller
         $iPhys = array_search('stok fisik', $head, true);
         $iNote = array_search('keterangan', $head, true);
         if ($iCode === false || $iPhys === false) {
+            $reject('Kolom "Unique Code" dan "Stok Fisik" tidak ditemukan di baris judul.');
+
             return back()->with('error', 'Kolom "Unique Code" dan "Stok Fisik" tidak ditemukan di baris judul.');
         }
 
@@ -158,9 +168,13 @@ class StockOpnameController extends Controller
         }
 
         if ($errors) {
+            $reject(UploadArchive::errorSummary($errors));
+
             return back()->with('opname_errors', $errors);
         }
         if (! $valid) {
+            $reject('Tidak ada baris dengan Stok Fisik yang terisi.');
+
             return back()->with('error', 'Tidak ada baris dengan Stok Fisik yang terisi.');
         }
 
@@ -172,6 +186,9 @@ class StockOpnameController extends Controller
                 $diff += $adj->difference !== 0 ? 1 : 0;
             }
         });
+        $archive->store($request->file('file'), Upload::CAT_OPNAME, Upload::ST_APPLIED,
+            count($valid).' part dihitung: '.(count($valid) - $diff).' sesuai, '.$diff.' disesuaikan.',
+            $batch, 'Tanggal opname '.$request->input('adjustment_date'));
         ActivityLogger::log('opname.import', "Upload stock opname {$batch}: ".count($valid)." part dihitung, {$diff} selisih.");
 
         return redirect()->route('opname.index', ['q' => $batch])->with('success',

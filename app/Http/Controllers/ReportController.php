@@ -72,7 +72,9 @@ class ReportController extends Controller
         $type = $data['type'] ?? 'stock';
 
         if (ReportBuilder::usesPeriod($type)) {
-            $data['from'] ??= now()->startOfMonth()->toDateString();
+            $data['from'] ??= in_array($type, ReportBuilder::LONG_PERIOD, true)
+                ? now()->subMonths(6)->toDateString()
+                : now()->startOfMonth()->toDateString();
             $data['to'] ??= now()->toDateString();
         }
 

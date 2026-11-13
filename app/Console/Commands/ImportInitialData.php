@@ -3,10 +3,12 @@
 namespace App\Console\Commands;
 
 use App\Models\SparePart;
+use App\Models\Upload;
 use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\InventoryCalculator;
 use App\Services\StockService;
+use App\Services\UploadArchive;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -23,7 +25,8 @@ class ImportInitialData extends Command
     protected $signature = 'inventory:import-awal
         {file : File JSON hasil konsolidasi}
         {--cutoff=2025-12-31 : Tanggal posisi stok awal}
-        {--username=admin : Akun yang tercatat sebagai pelaku import}';
+        {--username=admin : Akun yang tercatat sebagai pelaku import}
+        {--sumber=* : File Excel asli perusahaan yang ikut diarsipkan di menu Berkas Unggahan}';
 
     protected $description = 'Import data awal master spare part dan transaksi dari file konsolidasi Excel';
 
@@ -82,6 +85,17 @@ class ImportInitialData extends Command
         $from = Carbon::parse($cutoff)->addDay();
         $result = $calculator->calculateAll($from, now());
         $this->info("SS/ROP periode {$from->toDateString()} s.d. ".now()->toDateString().": {$result['calculated']} terhitung, {$result['insufficient']} data belum mencukupi.");
+
+        $archive = app(UploadArchive::class);
+        $summary = count($data['parts']).' spare part dan '.count($data['transactions']).' transaksi dimasukkan (stok awal per '.$cutoff.').';
+        $archive->storeLocalFile($this->argument('file'), Upload::CAT_INITIAL, Upload::ST_APPLIED, $summary, $user->id);
+        foreach ((array) $this->option('sumber') as $src) {
+            if (is_file($src)) {
+                $archive->storeLocalFile($src, Upload::CAT_INITIAL, Upload::ST_APPLIED, 'File sumber data awal. '.$summary, $user->id);
+            } else {
+                $this->warn("File sumber tidak ditemukan: {$src}");
+            }
+        }
 
         ActivityLogger::log('spare_part.import', 'Import data awal: '.count($data['parts']).' spare part dan '.count($data['transactions']).' transaksi dari file Excel perusahaan.');
 

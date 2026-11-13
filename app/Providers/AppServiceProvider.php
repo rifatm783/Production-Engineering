@@ -20,12 +20,13 @@ class AppServiceProvider extends ServiceProvider
     {
         Paginator::useBootstrapFive();
         Carbon::setLocale(config('app.locale', 'id'));
+        \App\Models\Setting::flush();
 
         // Jumlah notifikasi reorder untuk badge di sidebar.
         View::composer('layouts.app', function ($view) {
             $view->with('reorderCount', Auth::check()
                 ? SparePart::query()->withStockStatus()->active()
-                    ->whereStockStatus([SparePart::STOCK_EMPTY, SparePart::STOCK_REORDER])->count()
+                    ->whereStockStatus(SparePart::ALERT_STATUSES)->count()
                 : 0);
         });
     }

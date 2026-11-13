@@ -54,7 +54,7 @@
                 <ol class="mb-0 ps-3" style="font-size:13px">
                     <li><a href="{{ route('opname.template') }}">Unduh lembar kerja opname</a>. Isinya semua part aktif beserta stok sistem saat ini.</li>
                     <li>Isi kolom <b>Stok Fisik</b> untuk part yang dihitung. Baris yang kosong dilewati.</li>
-                    <li>Unggah kembali file tersebut di sini.</li>
+                    <li>Unggah kembali file tersebut di sini. File yang pernah diunggah dapat dilihat di <a href="{{ route('uploads.index', ['category' => 'opname_import']) }}">Berkas Unggahan</a>.</li>
                 </ol>
                 <div class="row g-3">
                     <div class="col-sm-5">

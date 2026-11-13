@@ -34,6 +34,14 @@
             </select>
         </div>
         <div>
+            <label class="form-label" for="crit">Tingkat kritis</label>
+            <select class="form-select" id="crit" name="crit">
+                <option value="">Semua</option>
+                @foreach (\App\Models\SparePart::CRITICALITY_LABELS as $k => $label)<option value="{{ $k }}" @selected(request('crit') === $k)>{{ $label }}</option>@endforeach
+                <option value="none" @selected(request('crit') === 'none')>Belum ditentukan</option>
+            </select>
+        </div>
+        <div>
             <label class="form-label" for="status">Status</label>
             <select class="form-select" id="status" name="status">
                 <option value="active" @selected($filters['status'] === 'active')>Aktif</option>
@@ -45,19 +53,18 @@
     </form>
     <div class="table-responsive">
         <table class="table">
-            <thead><tr><th>Unique code</th><th>Part code</th><th>Nama spare part</th><th>Die no.</th><th>Customer</th><th>Satuan</th><th class="num">Stok awal</th><th class="num">Stok saat ini</th><th>Status</th><th class="num">Aksi</th></tr></thead>
+            <thead><tr><th>Unique code</th><th>Part code</th><th>Nama spare part</th><th>Die no.</th><th>Customer</th><th class="num">Stok saat ini</th><th class="num">Harga satuan</th><th>Kritis</th><th class="num">Aksi</th></tr></thead>
             <tbody>
             @forelse ($parts as $p)
                 <tr>
-                    <td class="mono">{{ $p->unique_code }}</td>
-                    <td class="mono">{{ $p->part_code }}</td>
-                    <td>{{ $p->part_name }}</td>
+                    <td class="mono"><a href="{{ route('spare-parts.show', $p->id) }}">{{ $p->unique_code }}</a></td>
+                    <td class="mono code-wrap">{{ $p->part_code }}</td>
+                    <td class="name-wrap">{{ $p->part_name }}@unless ($p->isActive()) <span class="badge-st st-inactive ms-1">Nonaktif</span>@endunless</td>
                     <td class="mono">{{ $p->die_number ?? '—' }}</td>
                     <td>{{ $p->customer ?? '—' }}</td>
-                    <td>{{ $p->unit }}</td>
-                    <td class="num">{{ $p->initial_stock }}</td>
-                    <td class="num fw-semibold">{{ $p->current_stock }}</td>
-                    <td><x-status-badge :status="$p->status" /></td>
+                    <td class="num fw-semibold">{{ $p->current_stock }} <span class="fw-normal text-muted">{{ $p->unit }}</span></td>
+                    <td class="num">{{ \App\Support\Format::rupiah($p->unit_price) }}</td>
+                    <td><x-crit-badge :value="$p->criticality" /></td>
                     <td class="num">
                         <div class="d-inline-flex gap-1">
                             <a class="btn btn-sm btn-outline-secondary" href="{{ route('spare-parts.edit', $p) }}">Edit</a>
@@ -69,7 +76,7 @@
                     </td>
                 </tr>
             @empty
-                <tr class="empty-row"><td colspan="10">Belum ada data spare part yang sesuai filter.</td></tr>
+                <tr class="empty-row"><td colspan="9">Belum ada data spare part yang sesuai filter.</td></tr>
             @endforelse
             </tbody>
         </table>

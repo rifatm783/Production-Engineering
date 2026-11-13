@@ -16,6 +16,17 @@ class Format
         return number_format((float) $value, $decimals, ',', '.');
     }
 
+    /** Rupiah tanpa desimal bila bulat: Rp 1.250.000 atau Rp 12.500,50. */
+    public static function rupiah(int|float|string|null $value, string $empty = '—'): string
+    {
+        if ($value === null || $value === '') {
+            return $empty;
+        }
+        $v = (float) $value;
+
+        return 'Rp '.number_format($v, floor($v) == $v ? 0 : 2, ',', '.');
+    }
+
     public static function date($value, string $format = 'd M Y', string $empty = '—'): string
     {
         if (! $value) {

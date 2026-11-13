@@ -19,12 +19,14 @@ class SparePart extends Model
 
     // Status persediaan (dihitung, tidak disimpan).
     public const STOCK_EMPTY = 'empty';
+    public const STOCK_LOW = 'low';
     public const STOCK_REORDER = 'reorder';
     public const STOCK_SAFE = 'safe';
     public const STOCK_INSUFFICIENT = 'insufficient';
 
     public const STOCK_LABELS = [
         self::STOCK_EMPTY => 'Stok kosong',
+        self::STOCK_LOW => 'Hampir habis',
         self::STOCK_REORDER => 'Perlu reorder',
         self::STOCK_SAFE => 'Aman',
         self::STOCK_INSUFFICIENT => 'Data belum mencukupi',
@@ -43,13 +45,75 @@ class SparePart extends Model
         'unit',
         'initial_stock',
         'status',
+        'unit_price',
+        'criticality',
     ];
+
+    // Tingkat kritis spare part (diisi pengguna).
+    public const CRIT_HIGH = 'high';
+    public const CRIT_MEDIUM = 'medium';
+    public const CRIT_LOW = 'low';
+
+    public const CRITICALITY_LABELS = [
+        self::CRIT_HIGH => 'Tinggi',
+        self::CRIT_MEDIUM => 'Sedang',
+        self::CRIT_LOW => 'Rendah',
+    ];
+
+    /** Teks yang diterima di Excel untuk kolom Tingkat Kritis. */
+    public const CRITICALITY_ALIASES = [
+        'tinggi' => self::CRIT_HIGH, 'kritis' => self::CRIT_HIGH, 'critical' => self::CRIT_HIGH, 'high' => self::CRIT_HIGH, 'a' => self::CRIT_HIGH, '1' => self::CRIT_HIGH,
+        'sedang' => self::CRIT_MEDIUM, 'medium' => self::CRIT_MEDIUM, 'b' => self::CRIT_MEDIUM, '2' => self::CRIT_MEDIUM,
+        'rendah' => self::CRIT_LOW, 'low' => self::CRIT_LOW, 'c' => self::CRIT_LOW, '3' => self::CRIT_LOW,
+    ];
+
+    protected static function booted(): void
+    {
+        // Catat kapan harga terakhir diubah.
+        static::saving(function (SparePart $part) {
+            if ($part->isDirty('unit_price')) {
+                $part->price_updated_at = $part->unit_price === null ? null : now();
+            }
+        });
+    }
+
+    public function criticalityLabel(): ?string
+    {
+        return self::CRITICALITY_LABELS[$this->criticality] ?? null;
+    }
+
+    /** Nilai persediaan = stok × harga satuan (null bila harga belum diisi). */
+    public function stockValue(): ?float
+    {
+        return $this->unit_price === null ? null : $this->current_stock * (float) $this->unit_price;
+    }
+
+    /** Filter ?crit=high|medium|low|none (none = belum ditentukan). */
+    public static function applyCriticalityFilter(Builder $q, ?string $crit): Builder
+    {
+        if ($crit === 'none') {
+            return $q->whereNull('spare_parts.criticality');
+        }
+        if (isset(self::CRITICALITY_LABELS[$crit ?? ''])) {
+            return $q->where('spare_parts.criticality', $crit);
+        }
+
+        return $q;
+    }
+
+    /** Urutan kritis: Tinggi → Sedang → Rendah → belum ditentukan. */
+    public static function criticalityOrderSql(): string
+    {
+        return "CASE spare_parts.criticality WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END";
+    }
 
     protected function casts(): array
     {
         return [
             'initial_stock' => 'integer',
             'current_stock' => 'integer',
+            'unit_price' => 'decimal:2',
+            'price_updated_at' => 'datetime',
         ];
     }
 
@@ -114,14 +178,18 @@ class SparePart extends Model
     /**
      * Ekspresi SQL status stok. Urutan pemeriksaan (tidak tumpang tindih):
      * 1. stok = 0                     -> empty (stok kosong)
-     * 2. ROP belum dapat dihitung     -> insufficient (data belum mencukupi)
-     * 3. stok <= ROP                  -> reorder (perlu reorder)
-     * 4. stok > ROP                   -> safe (aman)
+     * 2. 0 < stok <= batas hampir habis -> low (hampir habis, peringatan dini)
+     * 3. ROP belum dapat dihitung     -> insufficient (data belum mencukupi)
+     * 4. stok <= ROP                  -> reorder (perlu reorder)
+     * 5. stok > ROP                   -> safe (aman)
      */
     public static function statusSql(): string
     {
+        $low = Setting::lowStockThreshold();
+
         return "CASE
             WHEN spare_parts.current_stock = 0 THEN 'empty'
+            WHEN spare_parts.current_stock <= {$low} THEN 'low'
             WHEN ip.reorder_point IS NULL OR ip.calculation_status <> 'calculated' THEN 'insufficient'
             WHEN spare_parts.current_stock <= ip.reorder_point THEN 'reorder'
             ELSE 'safe' END";
@@ -130,7 +198,7 @@ class SparePart extends Model
     public static function statusOrderSql(): string
     {
         return 'CASE ('.self::statusSql().")
-            WHEN 'empty' THEN 1 WHEN 'reorder' THEN 2 WHEN 'insufficient' THEN 3 ELSE 4 END";
+            WHEN 'empty' THEN 1 WHEN 'low' THEN 2 WHEN 'reorder' THEN 3 WHEN 'insufficient' THEN 4 ELSE 5 END";
     }
 
     /** Tambahkan kolom SS, ROP, dan stock_status ke query. */
@@ -151,6 +219,9 @@ class SparePart extends Model
     }
 
     /** Status stok untuk satu objek (dipakai bila tidak memakai scope). */
+    /** Status yang perlu ditindaklanjuti (muncul di Notifikasi). */
+    public const ALERT_STATUSES = [self::STOCK_EMPTY, self::STOCK_LOW, self::STOCK_REORDER];
+
     public function stockStatus(): string
     {
         if (isset($this->attributes['stock_status'])) {
@@ -159,6 +230,9 @@ class SparePart extends Model
 
         if ($this->current_stock === 0) {
             return self::STOCK_EMPTY;
+        }
+        if ($this->current_stock <= Setting::lowStockThreshold()) {
+            return self::STOCK_LOW;
         }
 
         $param = $this->inventoryParameter;

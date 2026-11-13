@@ -8,9 +8,17 @@
     <div>
         <div class="crumb">Akun · khusus Admin/Supervisor</div>
         <h1>Manajemen Akun</h1>
-        <p class="page-sub">Setujui, tolak, nonaktifkan, atau hapus akun Operator. Menu ini tidak tampil untuk Operator.</p>
+        <p class="page-sub">Setujui, tolak, nonaktifkan, reset kata sandi, atau hapus akun Operator. Menu ini tidak tampil untuk Operator.</p>
     </div>
 </div>
+
+@if (session('temp_password'))
+    <div class="note note-warn mb-3" role="alert">
+        <b>Kata sandi sementara untuk {{ session('temp_password.username') }}:</b>
+        <span class="mono fs-5 ms-2 user-select-all">{{ session('temp_password.password') }}</span>
+        <div class="mt-1" style="font-size:13px">Catat dan berikan langsung kepada operator. Kata sandi ini hanya ditampilkan sekali; operator wajib menggantinya saat login.</div>
+    </div>
+@endif
 
 <section class="card mb-3">
     <nav class="tabs" aria-label="Status akun">
@@ -45,6 +53,12 @@
                                 <form method="POST" action="{{ route('accounts.activate', $u) }}" onsubmit="return confirm({{ Js::from('Aktifkan kembali akun '.$u->username.'?') }})">
                                     @csrf
                                     <button class="btn btn-sm btn-outline-success" type="submit">Aktifkan</button>
+                                </form>
+                            @endif
+                            @if (in_array($u->status, ['active', 'inactive'], true))
+                                <form method="POST" action="{{ route('accounts.reset-password', $u) }}" onsubmit="return confirm({{ Js::from('Reset kata sandi '.$u->username.'? Kata sandi lama tidak berlaku lagi dan akun akan keluar dari semua perangkat.') }})">
+                                    @csrf
+                                    <button class="btn btn-sm btn-outline-secondary" type="submit">Reset sandi</button>
                                 </form>
                             @endif
                             @if ($u->status !== 'active')

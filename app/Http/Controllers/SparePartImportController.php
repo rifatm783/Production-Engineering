@@ -3,11 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\SparePart;
+use App\Models\Upload;
+use App\Services\UploadArchive;
 use App\Services\SparePartImporter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Cell\DataValidation;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -24,21 +27,29 @@ class SparePartImportController extends Controller
     }
 
     /** Langkah 1: unggah & pratinjau (belum ada data yang disimpan). */
-    public function store(Request $request, SparePartImporter $importer): RedirectResponse
+    public function store(Request $request, SparePartImporter $importer, UploadArchive $archive): RedirectResponse
     {
         $request->validate([
             'file' => ['required', 'file', 'mimes:xlsx,xls', 'max:5120'],
         ]);
+        $this->cancelPending();
 
         try {
             $plan = $importer->analyze($request->file('file')->getRealPath());
         } catch (\Throwable $e) {
             report($e);
+            $archive->store($request->file('file'), Upload::CAT_MASTER, Upload::ST_REJECTED, 'File tidak dapat dibaca sebagai Excel.');
 
             return back()->with('error', 'File tidak dapat dibaca. Pastikan memakai template Excel yang disediakan.');
         }
 
+        $upload = $archive->store($request->file('file'), Upload::CAT_MASTER,
+            $plan['errors'] ? Upload::ST_REJECTED : Upload::ST_PREVIEW,
+            $plan['errors'] ? UploadArchive::errorSummary($plan['errors'])
+                : 'Pratinjau: '.$this->n($plan['new']).' baru, '.$this->n($plan['update']).' perubahan, '.$this->n($plan['same']).' tidak berubah.');
+
         $plan['file'] = $request->file('file')->getClientOriginalName();
+        $plan['upload_id'] = $upload->id;
         session(['import_plan' => $plan]);
 
         return redirect()->route('spare-parts.import');
@@ -54,6 +65,10 @@ class SparePartImportController extends Controller
 
         $result = $importer->apply($plan);
         session()->forget('import_plan');
+        Upload::whereKey($plan['upload_id'] ?? 0)->update([
+            'status' => Upload::ST_APPLIED,
+            'summary' => "Disimpan: {$result['new']} spare part baru, {$result['update']} diperbarui.",
+        ]);
 
         return redirect()->route('spare-parts.index')->with('success',
             "Import selesai: {$result['new']} spare part baru, {$result['update']} diperbarui.");
@@ -61,9 +76,24 @@ class SparePartImportController extends Controller
 
     public function cancel(): RedirectResponse
     {
+        $this->cancelPending();
         session()->forget('import_plan');
 
         return redirect()->route('spare-parts.import');
+    }
+
+    private function n(mixed $v): int
+    {
+        return is_countable($v) ? count($v) : (int) $v;
+    }
+
+    /** Pratinjau sebelumnya yang tidak dilanjutkan ditandai dibatalkan. */
+    private function cancelPending(): void
+    {
+        $id = session('import_plan.upload_id');
+        if ($id) {
+            Upload::whereKey($id)->where('status', Upload::ST_PREVIEW)->update(['status' => Upload::ST_CANCELLED]);
+        }
     }
 
     /** Template kosong, atau berisi data saat ini (untuk direvisi lalu diunggah ulang). */
@@ -84,11 +114,25 @@ class SparePartImportController extends Controller
                     $sheet->setCellValueExplicit([$i + 1, $r], $v, DataType::TYPE_STRING);
                 }
                 $sheet->setCellValue([7, $r], $p->initial_stock);
+                if ($p->unit_price !== null) {
+                    $sheet->setCellValue([8, $r], (float) $p->unit_price);
+                }
+                if ($p->criticality) {
+                    $sheet->setCellValue([9, $r], SparePart::CRITICALITY_LABELS[$p->criticality]);
+                }
                 $r++;
             }
         }
-        $sheet->getStyle('A1:G1')->getFont()->setBold(true);
-        foreach (range('A', 'G') as $c) {
+        $last = max(500, ($r ?? 2) + 200);
+        $sheet->getStyle("H2:H{$last}")->getNumberFormat()->setFormatCode('#,##0');
+        // Pilihan Tingkat Kritis berupa daftar tarik-turun di Excel.
+        $dv = $sheet->getCell('I2')->getDataValidation();
+        $dv->setType(DataValidation::TYPE_LIST)->setAllowBlank(true)->setShowDropDown(true)
+            ->setShowErrorMessage(true)->setErrorTitle('Tingkat Kritis')->setError('Pilih Tinggi, Sedang, atau Rendah.')
+            ->setFormula1('"'.implode(',', SparePart::CRITICALITY_LABELS).'"');
+        $dv->setSqref("I2:I{$last}");
+        $sheet->getStyle('A1:I1')->getFont()->setBold(true);
+        foreach (range('A', 'I') as $c) {
             $sheet->getColumnDimension($c)->setAutoSize(true);
         }
         $sheet->freezePane('A2');

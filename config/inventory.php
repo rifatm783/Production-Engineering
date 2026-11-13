@@ -29,6 +29,10 @@ return [
     'min_demand_events' => (int) env('INV_MIN_DEMAND_EVENTS', 3),
     'min_lead_time_samples' => (int) env('INV_MIN_LEAD_TIME_SAMPLES', 2),
 
+    // Batas bawaan stok "hampir habis" (0 < stok ≤ batas). Dapat diubah
+    // Admin dari halaman Monitoring; nilai di sana yang dipakai.
+    'low_stock_threshold' => (int) env('INV_LOW_STOCK_THRESHOLD', 1),
+
     // Panjang periode historis bawaan (bulan) saat menekan "Hitung ulang".
     'default_period_months' => (int) env('INV_DEFAULT_PERIOD_MONTHS', 12),
 ];

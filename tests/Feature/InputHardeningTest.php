@@ -44,6 +44,6 @@ class InputHardeningTest extends TestCase
     {
         $this->actingAs(User::factory()->admin()->create());
 
-        $this->get('/spare-part/123')->assertStatus(405)->assertSee('Alamat tidak dapat dibuka langsung');
+        $this->get('/barang-masuk/123/batal')->assertStatus(405)->assertSee('Alamat tidak dapat dibuka langsung');
     }
 }
