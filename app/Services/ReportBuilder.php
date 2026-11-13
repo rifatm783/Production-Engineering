@@ -20,9 +20,10 @@ class ReportBuilder
         'stock' => ['Stok saat ini', 'Saldo seluruh spare part aktif', false],
         'incoming' => ['Barang masuk', 'Per periode tanggal diterima', true],
         'outgoing' => ['Barang keluar', 'Per periode tanggal keluar', true],
-        'empty' => ['Stok kosong', 'Spare part aktif dengan stok 0', false],
-        'low_stock' => ['Hampir habis', 'Stok tinggal sedikit, belum 0', false],
-        'below_rop' => ['Di bawah ROP', 'Stok ≤ Reorder Point', false],
+        'empty' => ['Stock Out', 'Spare part aktif dengan stok 0', false],
+        'critical' => ['Critical', 'Stok ≤ Safety Stock (belum 0)', false],
+        'below_rop' => ['Warning & Critical', 'Stok ≤ Reorder Point', false],
+        'procurement' => ['Pengadaan PR/PO', 'Status PR, PO, Delivery, Received', true],
         'history' => ['Riwayat transaksi', 'Kartu stok seluruh pergerakan', true],
         'opname' => ['Stock opname', 'Hasil hitung fisik dan selisihnya', true],
         'top_usage' => ['Pemakaian terbanyak', 'Peringkat jumlah keluar per periode', true],
@@ -52,7 +53,8 @@ class ReportBuilder
         $q = $f['q'] ?? null;
 
         return match ($type) {
-            'stock', 'empty', 'low_stock', 'below_rop' => $this->stock($type, $q, $f['die'] ?? null),
+            'procurement' => $this->procurement($from, $to, $q),
+            'stock', 'empty', 'critical', 'below_rop' => $this->stock($type, $q, $f['die'] ?? null),
             'incoming' => $this->incoming($from, $to, $q),
             'outgoing' => $this->outgoing($from, $to, $q),
             'history' => $this->history($from, $to, $q),
@@ -72,8 +74,8 @@ class ReportBuilder
 
         if ($type === 'empty') {
             $query->where('spare_parts.current_stock', 0);
-        } elseif ($type === 'low_stock') {
-            $query->whereStockStatus(SparePart::STOCK_LOW);
+        } elseif ($type === 'critical') {
+            $query->whereStockStatus(SparePart::STOCK_CRITICAL);
         } elseif ($type === 'below_rop') {
             $query->whereNotNull('ip.reorder_point')
                 ->where('ip.calculation_status', 'calculated')
@@ -84,7 +86,7 @@ class ReportBuilder
         return [
             'title' => self::title($type),
             'columns' => [
-                ['Unique code', 'l'], ['Part code', 'l'], ['Nama spare part', 'l'], ['Die no.', 'l'], ['Customer', 'l'], ['Kritis', 'l'],
+                ['Unique code', 'l'], ['Part code', 'l'], ['Nama spare part', 'l'], ['Die no.', 'l'], ['Customer', 'l'], ['Crit.', 'l'],
                 ['Stok', 'r'], ['Satuan', 'l'], ['Safety stock', 'r'], ['ROP', 'r'], ['Harga satuan', 'r'], ['Nilai stok', 'r'], ['Status', 'l'],
             ],
             'query' => $query,
@@ -239,6 +241,31 @@ class ReportBuilder
             'map' => fn ($p) => [
                 $p->unique_code, $p->part_code, $p->part_name, $p->die_number ?? '—', $p->customer ?? '—',
                 $p->current_stock, $p->unit, $p->last_out ? Format::date($p->last_out) : 'Belum pernah keluar',
+            ],
+        ];
+    }
+
+    private function procurement(?string $from, ?string $to, ?string $q): array
+    {
+        $query = \App\Models\Procurement::query()->with(['sparePart', 'user', 'incomingTransaction'])
+            ->when($from, fn ($b) => $b->whereDate('created_at', '>=', $from))
+            ->when($to, fn ($b) => $b->whereDate('created_at', '<=', $to))
+            ->when($q, fn ($b) => $b->whereHas('sparePart', fn ($s) => $s->search($q)))
+            ->orderByDesc('id');
+        $svc = app(ProcurementService::class);
+
+        return [
+            'title' => self::title('procurement'),
+            'columns' => [
+                ['Unique code', 'l'], ['Nama spare part', 'l'], ['Crit.', 'l'], ['Status', 'l'], ['No. PR', 'l'], ['Tgl PR', 'l'],
+                ['No. PO', 'l'], ['Tgl PO', 'l'], ['ETA', 'l'], ['Diterima', 'l'], ['Lead time (hk)', 'r'], ['Qty', 'r'], ['Supplier', 'l'],
+            ],
+            'query' => $query,
+            'map' => fn ($p) => [
+                $p->sparePart->unique_code, $p->sparePart->part_name, $p->sparePart->criticality ?? '—', $p->statusLabel(),
+                $p->pr_number ?? '—', Format::date($p->pr_date), $p->po_number ?? '—', Format::date($p->po_date),
+                Format::date($p->delivery_date), Format::date($p->received_date),
+                $p->received_date ? ($svc->leadTime($p, $p->received_date) ?? '—') : '—', $p->quantity ?? '—', $p->supplier ?? '—',
             ],
         ];
     }

@@ -100,7 +100,9 @@ class User extends Authenticatable
             || StockMovement::where('user_id', $this->id)->exists()
             || StockAdjustment::where('user_id', $this->id)->exists()
             || AccountApproval::where('approved_by', $this->id)->exists()
-            || Upload::where('user_id', $this->id)->exists();
+            || Upload::where('user_id', $this->id)->exists()
+            || Procurement::where('user_id', $this->id)->exists()
+            || CriticalityAssessment::where('user_id', $this->id)->exists();
     }
 
     public function approvals(): HasMany

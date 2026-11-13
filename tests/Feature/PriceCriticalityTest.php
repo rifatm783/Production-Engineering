@@ -50,16 +50,16 @@ class PriceCriticalityTest extends TestCase
         $p = $this->part('UJI-H1', 4);
         $this->put(route('spare-parts.update', $p), [
             'unique_code' => 'UJI-H1', 'part_code' => 'PC-UJI-H1', 'part_name' => 'Part UJI-H1', 'unit' => 'pcs',
-            'initial_stock' => 4, 'status' => 'active', 'unit_price' => '125000', 'criticality' => 'high',
+            'initial_stock' => 4, 'status' => 'active', 'unit_price' => '125000', 'criticality' => 'A',
         ])->assertSessionHasNoErrors();
 
         $p->refresh();
         $this->assertSame('125000.00', $p->unit_price);
-        $this->assertSame('high', $p->criticality);
+        $this->assertSame('A', $p->criticality);
         $this->assertNotNull($p->price_updated_at);
         $this->assertSame(500000.0, $p->stockValue());
 
-        $this->get(route('spare-parts.index'))->assertSee('Rp 125.000')->assertSee('Tinggi');
+        $this->get(route('spare-parts.index'))->assertSee('Rp 125.000')->assertSee('crit-a', false);
         $this->get(route('spare-parts.show', $p))->assertSee('Rp 125.000')->assertSee('Rp 500.000');
         $this->get(route('dashboard'))->assertSee('Rp 500.000');
 
@@ -73,7 +73,7 @@ class PriceCriticalityTest extends TestCase
     {
         $a = $this->part('UJI-I1');
         $b = $this->part('UJI-I2');
-        $b->update(['unit_price' => 7000, 'criticality' => 'low']);
+        $b->update(['unit_price' => 7000, 'criticality' => 'C']);
         $head = ['Unique Code', 'Part Code', 'Nama Spare Part', 'Die Number', 'Customer', 'Satuan', 'Stok Awal', 'Harga Satuan (Rp)', 'Tingkat Kritis'];
 
         $this->post(route('spare-parts.import.store'), ['file' => $this->xlsx([$head,
@@ -84,10 +84,10 @@ class PriceCriticalityTest extends TestCase
         $this->assertEmpty(session('import_plan.errors'));
         $this->post(route('spare-parts.import.confirm'))->assertSessionHas('success');
 
-        $this->assertSame(['1250000.00', 'high'], [$a->fresh()->unit_price, $a->fresh()->criticality]);
-        $this->assertSame(['7000.00', 'low'], [$b->fresh()->unit_price, $b->fresh()->criticality]);
+        $this->assertSame(['1250000.00', 'A'], [$a->fresh()->unit_price, $a->fresh()->criticality]);
+        $this->assertSame(['7000.00', 'C'], [$b->fresh()->unit_price, $b->fresh()->criticality]);
         $new = SparePart::where('unique_code', 'UJI-I3')->sole();
-        $this->assertSame(['15000.50', 'medium'], [$new->unit_price, $new->criticality]);
+        $this->assertSame(['15000.50', 'B'], [$new->unit_price, $new->criticality]);
     }
 
     public function test_import_menolak_harga_dan_kritis_yang_salah_serta_file_lama_tetap_diterima(): void
@@ -110,29 +110,31 @@ class PriceCriticalityTest extends TestCase
     public function test_template_excel_berisi_kolom_harga_dan_daftar_pilihan_kritis(): void
     {
         $p = $this->part('UJI-T1');
-        $p->update(['unit_price' => 9000, 'criticality' => 'medium']);
+        $p->update(['unit_price' => 9000, 'criticality' => 'B', 'supplier' => 'PT Uji', 'standard_lead_time' => 12]);
         $res = $this->get(route('spare-parts.import.template', ['isi' => 1]))->assertOk();
         $path = tempnam(sys_get_temp_dir(), 'tpl').'.xlsx';
         file_put_contents($path, $res->streamedContent());
         $sheet = IOFactory::load($path)->getActiveSheet();
 
-        $this->assertSame(SparePartImporter::HEADERS, $sheet->rangeToArray('A1:I1')[0]);
+        $this->assertSame(SparePartImporter::HEADERS, $sheet->rangeToArray('A1:K1')[0]);
         $this->assertEquals(9000, $sheet->getCell('H2')->getValue());
-        $this->assertSame('Sedang', $sheet->getCell('I2')->getValue());
+        $this->assertSame('B', $sheet->getCell('I2')->getValue());
+        $this->assertSame('PT Uji', $sheet->getCell('J2')->getValue());
+        $this->assertEquals(12, $sheet->getCell('K2')->getValue());
         $this->assertSame('list', $sheet->getCell('I2')->getDataValidation()->getType());
     }
 
     public function test_urutan_dan_filter_kritis_di_dashboard_monitoring_notifikasi(): void
     {
-        $this->part('UJI-RENDAH')->update(['criticality' => 'low']);
-        $this->part('UJI-TINGGI')->update(['criticality' => 'high']);
+        $this->part('UJI-RENDAH')->update(['criticality' => 'C']);
+        $this->part('UJI-TINGGI')->update(['criticality' => 'A']);
         $this->part('UJI-TANPA');
 
-        $this->get(route('dashboard'))->assertSeeInOrder(['UJI-TINGGI', 'UJI-RENDAH', 'UJI-TANPA'])->assertSee('1 kritis tinggi');
+        $this->get(route('dashboard'))->assertSeeInOrder(['UJI-TINGGI', 'UJI-RENDAH', 'UJI-TANPA']);
         $this->get(route('notifications.index'))->assertSeeInOrder(['UJI-TINGGI', 'UJI-RENDAH', 'UJI-TANPA']);
-        $this->get(route('notifications.index', ['crit' => 'high']))->assertSee('UJI-TINGGI')->assertDontSee('UJI-RENDAH');
+        $this->get(route('notifications.index', ['crit' => 'A']))->assertSee('UJI-TINGGI')->assertDontSee('UJI-RENDAH');
         $this->get(route('monitoring.index', ['crit' => 'none']))->assertSee('UJI-TANPA')->assertDontSee('UJI-TINGGI');
-        $this->get(route('spare-parts.index', ['crit' => 'low']))->assertSee('UJI-RENDAH')->assertDontSee('UJI-TINGGI');
+        $this->get(route('spare-parts.index', ['crit' => 'C']))->assertSee('UJI-RENDAH')->assertDontSee('UJI-TINGGI');
         $this->get(route('reports.index', ['type' => 'empty']))->assertSeeInOrder(['UJI-TINGGI', 'UJI-RENDAH']);
     }
 

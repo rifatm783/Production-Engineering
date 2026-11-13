@@ -8,7 +8,7 @@
     <div>
         <div class="crumb">Beranda</div>
         <h1>Dashboard</h1>
-        <p class="page-sub">Fokus pada spare part yang stoknya habis dan yang hampir habis, agar segera dibuatkan permintaan pembelian.</p>
+        <p class="page-sub">Kondisi stok berdasarkan Safety Stock dan ROP, criticality, serta pengadaan yang masih berjalan.</p>
     </div>
     <div class="d-flex gap-2 flex-wrap">
         <a class="btn btn-outline-secondary" href="{{ route('outgoing.index') }}">Catat barang keluar</a>
@@ -16,83 +16,123 @@
     </div>
 </div>
 
+@php
+    $kpi = [
+        ['', 'Total spare part', $stats['types'], 'spare part aktif', ''],
+        ['safe', 'Stok aman', $stats['safe'], 'stok > ROP', 'kpi-green'],
+        ['reorder', 'Warning', $stats['reorder'], 'SS < stok ≤ ROP', 'kpi-amber'],
+        ['critical', 'Critical', $stats['critical'], '0 < stok ≤ Safety Stock', 'kpi-orange'],
+        ['empty', 'Stock Out', $stats['empty'], 'stok = 0', 'kpi-red'],
+    ];
+@endphp
+<div class="row g-3 mb-3 row-cols-2 row-cols-md-3 row-cols-xl-5">
+    @foreach ($kpi as [$key, $label, $value, $note, $cls])
+        <div class="col"><a class="text-decoration-none text-reset" href="{{ route('monitoring.index', array_filter(['status' => $key])) }}">
+            <div class="card kpi kpi-hero {{ $cls }} h-100"><div class="kpi-label">{{ $label }}</div><div class="kpi-value">{{ Format::num($value) }}</div><div class="kpi-note">{{ $note }}</div></div>
+        </a></div>
+    @endforeach
+</div>
+
+<div class="row g-3 mb-3 row-cols-1 row-cols-md-2 row-cols-xl-4">
+    <div class="col"><a class="text-decoration-none text-reset" href="{{ route('monitoring.index', ['crit' => 'A']) }}"><div class="card kpi h-100">
+        <div class="kpi-label">Criticality <x-crit-badge value="A" /></div>
+        <div class="kpi-value">{{ Format::num($stats['crit_a']) }} <span class="fs-6 fw-medium text-muted">spare part</span></div>
+        <div class="kpi-note">{{ $stats['crit_a_alert'] }} sedang Stock Out/Critical/Warning · {{ Format::num($stats['crit_none']) }} belum dinilai</div></div></a></div>
+    <div class="col"><a class="text-decoration-none text-reset" href="{{ route('procurements.index') }}"><div class="card kpi h-100">
+        <div class="kpi-label">PR / PO belum selesai</div>
+        <div class="kpi-value">{{ Format::num($stats['proc_open']) }}</div>
+        <div class="kpi-note">PR {{ (int) ($stats['proc_by_status']['pr'] ?? 0) }} · PO {{ (int) ($stats['proc_by_status']['po'] ?? 0) }} · Delivery {{ (int) ($stats['proc_by_status']['delivery'] ?? 0) }}</div></div></a></div>
+    <div class="col"><a class="text-decoration-none text-reset" href="{{ route('notifications.index', ['priority' => 1]) }}"><div class="card kpi kpi-red h-100">
+        <div class="kpi-label">Alert prioritas P1</div>
+        <div class="kpi-value">{{ Format::num($stats['alerts_p1']) }}</div>
+        <div class="kpi-note">mendesak, belum Resolved</div></div></a></div>
+    <div class="col"><div class="card kpi h-100">
+        <div class="kpi-label">Nilai persediaan</div>
+        <div class="kpi-value" style="font-size:1.35rem">{{ Format::rupiah($stats['value']) }}</div>
+        <div class="kpi-note">{{ Format::num($stats['priced']) }} dari {{ Format::num($stats['types']) }} part sudah berharga · total {{ Format::num($stats['total_stock']) }} pcs</div></div></div>
+</div>
+
 <div class="row g-3 mb-3">
-    <div class="col-md-6">
-        <a class="text-decoration-none text-reset" href="{{ route('monitoring.index', ['status' => 'empty']) }}">
-            <div class="card kpi kpi-red kpi-hero h-100">
-                <div class="kpi-label">Stok kosong</div>
-                <div class="kpi-value">{{ Format::num($stats['empty']) }} <span class="fs-6 fw-medium text-muted">spare part</span></div>
-                <div class="kpi-note">stok = 0 · dari {{ Format::num($stats['types']) }} spare part aktif @if ($critical['empty'] > 0) · <b class="text-danger">{{ $critical['empty'] }} kritis tinggi</b>@endif</div>
-            </div>
-        </a>
+    <div class="col-xl-4">
+        <section class="card h-100">
+            <div class="card-header"><h2>Distribusi kondisi stok</h2><span class="text-muted" style="font-size:12.5px">{{ Format::num($stats['types']) }} part aktif</span></div>
+            <div class="card-body"><div class="chart-box" style="height:260px"><canvas id="chartDist" aria-label="Grafik distribusi kondisi stok" role="img"></canvas></div></div>
+            <div class="card-footer text-muted" style="font-size:12.5px">Belum dapat dinilai: {{ Format::num($stats['insufficient']) }} part (stok ada, SS/ROP belum lengkap).</div>
+        </section>
     </div>
-    <div class="col-md-6">
-        <a class="text-decoration-none text-reset" href="{{ route('monitoring.index', ['status' => 'low']) }}">
-            <div class="card kpi kpi-orange kpi-hero h-100">
-                <div class="kpi-label">Hampir habis</div>
-                <div class="kpi-value">{{ Format::num($stats['low']) }} <span class="fs-6 fw-medium text-muted">spare part</span></div>
-                <div class="kpi-note">stok tinggal 1{{ $lowThreshold > 1 ? '–'.$lowThreshold : '' }} · peringatan sebelum habis @if ($critical['low'] > 0) · <b class="text-danger">{{ $critical['low'] }} kritis tinggi</b>@endif</div>
+    <div class="col-xl-8">
+        <section class="card h-100">
+            <div class="card-header"><h2>Critical &amp; Warning</h2><a href="{{ route('notifications.index') }}" style="font-size:13px">Notifikasi reorder</a></div>
+            <div class="table-responsive">
+                <table class="table">
+                    <thead><tr><th>Prioritas</th><th>Unique code</th><th>Nama spare part</th><th>Crit.</th><th class="num">Stok / SS / ROP</th><th>Status</th></tr></thead>
+                    <tbody>
+                    @forelse ($atRisk as $p)
+                        <tr>
+                            <td><span class="badge-st prio-{{ $p->priority }}">{{ \App\Models\SparePart::PRIORITY_LABELS[$p->priority] }}</span></td>
+                            <td class="mono"><a href="{{ route('spare-parts.show', $p->id) }}">{{ $p->unique_code }}</a></td>
+                            <td class="name-wrap">{{ $p->part_name }}</td>
+                            <td><x-crit-badge :value="$p->criticality" /></td>
+                            <td class="num"><b>{{ $p->current_stock }}</b> / {{ Format::num($p->safety_stock, 1) }} / {{ Format::num($p->reorder_point, 1) }}</td>
+                            <td><x-status-badge :status="$p->stock_status" /></td>
+                        </tr>
+                    @empty
+                        <tr class="empty-row"><td colspan="6">Tidak ada spare part berstatus Critical atau Warning. Status ini memerlukan SS/ROP yang sudah terhitung.</td></tr>
+                    @endforelse
+                    </tbody>
+                </table>
             </div>
-        </a>
+        </section>
     </div>
 </div>
 
 <div class="row g-3 mb-3">
     <div class="col-xl-7">
         <section class="card h-100 card-alert-red">
-            <div class="card-header"><h2>Stok kosong</h2><a href="{{ route('monitoring.index', ['status' => 'empty']) }}" style="font-size:13px">Lihat semua {{ Format::num($stats['empty']) }}</a></div>
+            <div class="card-header"><h2>Stock Out · pernah tersedia</h2><a href="{{ route('monitoring.index', ['status' => 'empty']) }}" style="font-size:13px">{{ Format::num($stats['empty_ever']) }} part</a></div>
             <div class="table-responsive">
                 <table class="table">
-                    <thead><tr><th>Unique code</th><th>Nama spare part</th><th>Kritis</th><th>Keluar terakhir</th><th class="num">Aksi</th></tr></thead>
+                    <thead><tr><th>Unique code</th><th>Nama spare part</th><th>Crit.</th><th>Keluar terakhir</th><th class="num">Aksi</th></tr></thead>
                     <tbody>
-                    @forelse ($emptyParts as $p)
+                    @forelse ($emptyEver as $p)
                         <tr>
                             <td class="mono"><a href="{{ route('spare-parts.show', $p->id) }}">{{ $p->unique_code }}</a></td>
                             <td class="name-wrap">{{ $p->part_name }}</td>
                             <td><x-crit-badge :value="$p->criticality" /></td>
-                            <td class="text-muted">{{ $p->last_out ? Format::date($p->last_out) : 'Belum pernah' }}</td>
+                            <td class="text-muted">{{ $p->last_out ? Format::date($p->last_out) : '—' }}</td>
                             <td class="num"><a class="btn btn-sm btn-outline-secondary" href="{{ route('incoming.index', ['part' => $p->id]) }}">Catat masuk</a></td>
                         </tr>
                     @empty
-                        <tr class="empty-row"><td colspan="5">Tidak ada spare part dengan stok kosong.</td></tr>
+                        <tr class="empty-row"><td colspan="5">Tidak ada part yang habis setelah sebelumnya tersedia.</td></tr>
                     @endforelse
                     </tbody>
                 </table>
             </div>
-            <div class="card-footer text-muted" style="font-size:12.5px">Diurutkan dari tingkat kritis tertinggi, lalu yang paling baru dipakai: part kritis yang sering keluar lalu habis paling mendesak dipesan.</div>
+            <div class="card-footer text-muted" style="font-size:12.5px">Part yang dulu ada stoknya lalu habis karena dipakai. Urut Criticality A → C, lalu yang paling baru dipakai.</div>
         </section>
     </div>
     <div class="col-xl-5">
-        <section class="card h-100 card-alert-orange">
-            <div class="card-header"><h2>Hampir habis</h2><a href="{{ route('monitoring.index', ['status' => 'low']) }}" style="font-size:13px">Lihat semua {{ Format::num($stats['low']) }}</a></div>
+        <section class="card h-100">
+            <div class="card-header"><h2>Stock Out · belum pernah ada stok</h2><span class="text-muted" style="font-size:13px">{{ Format::num($stats['empty_never']) }} part</span></div>
             <div class="table-responsive">
                 <table class="table">
-                    <thead><tr><th>Unique code</th><th>Nama spare part</th><th>Kritis</th><th class="num">Sisa stok</th></tr></thead>
+                    <thead><tr><th>Unique code</th><th>Nama spare part</th><th>Crit.</th></tr></thead>
                     <tbody>
-                    @forelse ($lowParts as $p)
+                    @forelse ($emptyNever as $p)
                         <tr>
                             <td class="mono"><a href="{{ route('spare-parts.show', $p->id) }}">{{ $p->unique_code }}</a></td>
-                            <td class="wrap" style="min-width:140px">{{ $p->part_name }}</td>
+                            <td class="name-wrap">{{ $p->part_name }}</td>
                             <td><x-crit-badge :value="$p->criticality" /></td>
-                            <td class="num fw-semibold text-warning-emphasis">{{ $p->current_stock }} {{ $p->unit }}</td>
                         </tr>
                     @empty
-                        <tr class="empty-row"><td colspan="4">Tidak ada spare part yang hampir habis.</td></tr>
+                        <tr class="empty-row"><td colspan="3">Tidak ada.</td></tr>
                     @endforelse
                     </tbody>
                 </table>
             </div>
-            <div class="card-footer text-muted" style="font-size:12.5px">Peringatan muncul bila stok tinggal {{ $lowThreshold }} atau kurang (belum 0).@if (auth()->user()->isAdmin()) Batas dapat diubah di <a href="{{ route('monitoring.index') }}">Monitoring</a>.@endif</div>
+            <div class="card-footer text-muted" style="font-size:12.5px">Terdaftar di master tetapi saldonya selalu 0 (belum pernah diterima). Periksa apakah masih dibutuhkan.</div>
         </section>
     </div>
-</div>
-
-<div class="row g-3 mb-3 row-cols-2 row-cols-md-3 row-cols-xl-5">
-    <div class="col"><a class="text-decoration-none text-reset" href="{{ route('monitoring.index', ['status' => 'reorder']) }}"><div class="card kpi kpi-amber h-100"><div class="kpi-label">Perlu reorder</div><div class="kpi-value">{{ $stats['reorder'] }}</div><div class="kpi-note">stok ≤ ROP</div></div></a></div>
-    <div class="col"><a class="text-decoration-none text-reset" href="{{ route('monitoring.index', ['status' => 'safe']) }}"><div class="card kpi kpi-green h-100"><div class="kpi-label">Stok aman</div><div class="kpi-value">{{ $stats['safe'] }}</div><div class="kpi-note">stok &gt; ROP</div></div></a></div>
-    <div class="col"><a class="text-decoration-none text-reset" href="{{ route('monitoring.index', ['status' => 'insufficient']) }}"><div class="card kpi kpi-gray h-100"><div class="kpi-label">Data belum mencukupi</div><div class="kpi-value">{{ $stats['insufficient'] }}</div><div class="kpi-note">SS/ROP belum dapat dihitung</div></div></a></div>
-    <div class="col"><div class="card kpi h-100"><div class="kpi-label">Total stok</div><div class="kpi-value">{{ Format::num($stats['total_stock']) }} <span class="fs-6 fw-medium text-muted">pcs</span></div><div class="kpi-note">{{ Format::num($stats['types']) }} spare part aktif</div></div></div>
-    <div class="col"><div class="card kpi h-100"><div class="kpi-label">Nilai persediaan</div><div class="kpi-value" style="font-size:1.35rem">{{ Format::rupiah($stats['value']) }}</div><div class="kpi-note">stok × harga · {{ Format::num($stats['priced']) }} dari {{ Format::num($stats['types']) }} part sudah berharga</div></div></div>
 </div>
 
 <div class="row g-3 mb-3">
@@ -175,6 +215,14 @@
             }
         };
         new Chart(document.getElementById('chartIn'), { type: 'bar', data: { labels, datasets: [{ data: @json($chart['incoming']), backgroundColor: '#1E3A66', borderRadius: 2, maxBarThickness: 36 }] }, options: opts });
+        const dist = @json($chart['distribution']);
+        new Chart(document.getElementById('chartDist'), {
+            type: 'doughnut',
+            data: { labels: dist.labels, datasets: [{ data: dist.values, backgroundColor: ['#2E8B57', '#D9971A', '#E0701A', '#7F1D1D', '#A9B1BD'], borderWidth: 1 }] },
+            options: { responsive: true, maintainAspectRatio: false, cutout: '58%',
+                plugins: { legend: { position: 'right', labels: { boxWidth: 12, font: { size: 12 } } },
+                    tooltip: { callbacks: { label: (c) => c.label + ': ' + c.parsed + ' part' } } } },
+        });
         new Chart(document.getElementById('chartOut'), { type: 'bar', data: { labels, datasets: [{ data: @json($chart['outgoing']), backgroundColor: '#D9971A', borderRadius: 2, maxBarThickness: 36 }] }, options: opts });
     })();
 </script>

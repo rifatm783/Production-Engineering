@@ -28,6 +28,13 @@ use Illuminate\Support\Collection;
  *
  * Bila jumlah data kurang dari batas minimum, SS dan ROP TIDAK diisi
  * (NULL) dan statusnya "insufficient_data". Tidak ada angka asumsi.
+ *
+ * Status hasil (review_status):
+ *  - Belum Lengkap : data pemakaian/lead time/periode belum memenuhi syarat
+ *  - Perlu Review  : SS/ROP terhitung, menunggu verifikasi Admin/Supervisor
+ *                    (termasuk bila lead time memakai lead time standar master)
+ *  - Terverifikasi : sudah diperiksa Admin; tetap terverifikasi selama hasil
+ *                    hitung ulang tidak berubah
  */
 class InventoryCalculator
 {
@@ -42,6 +49,7 @@ class InventoryCalculator
                 $param->isCalculated() ? $result['calculated']++ : $result['insufficient']++;
             }
         });
+        app(AlertService::class)->sync();
 
         return $result;
     }
@@ -64,20 +72,62 @@ class InventoryCalculator
         $workdays = $this->countWorkdays($start, $end);
         $demandPoints = $outgoing->count();
         $leadPoints = $leadTimes->count();
+        $minDemand = (int) config('inventory.min_demand_events');
+        $minLead = (int) config('inventory.min_lead_time_samples');
+        $minPeriod = (int) config('inventory.min_period_workdays', 20);
+        $notes = [];
 
         $davg = $workdays > 0 ? $outgoing->sum('quantity') / $workdays : null;
         $dmax = $demandPoints > 0 ? $this->maxDemandRate($outgoing) : null;
         $lavg = $leadPoints > 0 ? $leadTimes->avg() : null;
         $lmax = $leadPoints > 0 ? $leadTimes->max() : null;
+        $leadSource = $leadPoints > 0 ? InventoryParameter::LT_ACTUAL : null;
 
-        $enough = $workdays > 0
-            && $demandPoints >= config('inventory.min_demand_events')
-            && $leadPoints >= config('inventory.min_lead_time_samples');
+        // 1. Kecukupan data.
+        $periodOk = $workdays >= $minPeriod;
+        $notes[] = [$periodOk ? 'ok' : 'err', "Periode {$workdays} hari kerja (minimal {$minPeriod})."];
+        $demandOk = $demandPoints >= $minDemand;
+        $notes[] = [$demandOk ? 'ok' : 'err', "Data pemakaian: {$demandPoints} transaksi keluar (minimal {$minDemand})."];
+        $leadOk = $leadPoints >= $minLead;
+        if ($leadOk) {
+            $notes[] = ['ok', "Data lead time aktual: {$leadPoints} penerimaan (minimal {$minLead})."];
+        } elseif ($part->standard_lead_time) {
+            $lavg = $lmax = (float) $part->standard_lead_time;
+            $leadSource = InventoryParameter::LT_STANDARD;
+            $notes[] = ['warn', "Data lead time aktual baru {$leadPoints} (minimal {$minLead}); dipakai lead time standar master {$part->standard_lead_time} hari kerja sehingga Lavg = Lmax. Perlu ditinjau."];
+        } else {
+            $notes[] = ['err', "Data lead time: {$leadPoints} penerimaan (minimal {$minLead}) dan lead time standar di master belum diisi."];
+        }
 
+        $enough = $periodOk && $demandOk && $lavg !== null && ($leadOk || $leadSource === InventoryParameter::LT_STANDARD);
+
+        // 2. Konsistensi rumus dan satuan.
         $ss = $rop = null;
         if ($enough) {
+            $notes[] = ['ok', 'Satuan konsisten: D (pcs/hari kerja) × L (hari kerja) = pcs; hari kerja dihitung dari kalender kerja yang sama.'];
+            if ($dmax < $davg) {
+                $notes[] = ['warn', 'Dmax lebih kecil dari Davg karena periode tidak mencakup bulan penuh; Dmax disamakan dengan Davg agar SS tidak negatif. Perlu ditinjau.'];
+                $dmax = $davg;
+            }
             $ss = ($dmax * $lmax) - ($davg * $lavg);
             $rop = ($davg * $lavg) + $ss;
+            $notes[] = ['ok', 'Pemeriksaan hasil: SS ≥ 0 dan ROP ≥ SS.'];
+        }
+
+        $old = InventoryParameter::where('spare_part_id', $part->id)->first();
+        $ssR = $ss !== null ? round($ss, 2) : null;
+        $ropR = $rop !== null ? round($rop, 2) : null;
+        $review = InventoryParameter::REVIEW_INCOMPLETE;
+        $verifiedBy = $verifiedAt = null;
+        if ($enough) {
+            $unchanged = $old && $old->review_status === InventoryParameter::REVIEW_VERIFIED
+                && abs((float) $old->safety_stock - $ssR) < 0.005
+                && abs((float) $old->reorder_point - $ropR) < 0.005
+                && $old->lead_time_source === $leadSource;
+            $review = $unchanged ? InventoryParameter::REVIEW_VERIFIED : InventoryParameter::REVIEW_PENDING;
+            if ($unchanged) {
+                [$verifiedBy, $verifiedAt] = [$old->verified_by, $old->verified_at];
+            }
         }
 
         return InventoryParameter::updateOrCreate(
@@ -91,9 +141,14 @@ class InventoryCalculator
                 'maximum_lead_time' => $lmax !== null ? round($lmax, 2) : null,
                 'demand_data_points' => $demandPoints,
                 'lead_time_data_points' => $leadPoints,
-                'safety_stock' => $ss !== null ? round($ss, 2) : null,
-                'reorder_point' => $rop !== null ? round($rop, 2) : null,
+                'safety_stock' => $ssR,
+                'reorder_point' => $ropR,
                 'calculation_status' => $enough ? InventoryParameter::STATUS_CALCULATED : InventoryParameter::STATUS_INSUFFICIENT,
+                'review_status' => $review,
+                'lead_time_source' => $leadSource,
+                'validation_notes' => $notes,
+                'verified_by' => $verifiedBy,
+                'verified_at' => $verifiedAt,
                 'calculated_at' => now(),
             ]
         );

@@ -39,6 +39,7 @@ class StockService
                 'user_id' => Auth::id(),
             ]);
 
+            app(AlertService::class)->sync([$part->id]);
             ActivityLogger::log('spare_part.create', "Menambah spare part {$part->unique_code} ({$part->part_name}) dengan stok awal {$part->initial_stock}.", $part, ['after' => $part->only($part->getFillable())]);
 
             return $part;
@@ -75,6 +76,8 @@ class StockService
             if ($changes) {
                 ActivityLogger::log('spare_part.update', "Mengubah data spare part {$part->unique_code}.", $part, $changes);
             }
+
+            app(AlertService::class)->sync([$part->id]);
 
             return $part;
         });
@@ -252,7 +255,7 @@ class StockService
         $part->current_stock = $after;
         $part->save();
 
-        return StockMovement::create([
+        $movement = StockMovement::create([
             'spare_part_id' => $part->id,
             'transaction_type' => $type,
             'reference_id' => $referenceId,
@@ -262,6 +265,11 @@ class StockService
             'stock_after' => $after,
             'user_id' => Auth::id(),
         ]);
+
+        // Alert stok (Stock Out/Critical/Warning) ikut diperbarui.
+        app(AlertService::class)->sync([$part->id]);
+
+        return $movement;
     }
 
     /** Nomor transaksi berurutan per tanggal: BM-20261112-0001. */

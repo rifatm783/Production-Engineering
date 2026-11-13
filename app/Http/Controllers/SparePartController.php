@@ -45,7 +45,7 @@ class SparePartController extends Controller
 
     public function create(): View
     {
-        return view('spare-parts.form', ['part' => new SparePart(['unit' => 'pcs', 'status' => SparePart::STATUS_ACTIVE, 'initial_stock' => 0]), 'locked' => false]);
+        return view('spare-parts.form', ['part' => new SparePart(['unit' => 'pcs', 'status' => SparePart::STATUS_ACTIVE, 'initial_stock' => 0]), 'locked' => false, 'suppliers' => $this->suppliers()]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -73,6 +73,8 @@ class SparePartController extends Controller
         return view('spare-parts.show', [
             'part' => $part,
             'param' => $sparePart->inventoryParameter,
+            'assessment' => $sparePart->latestAssessment,
+            'procurement' => $sparePart->procurements()->latest('id')->first(),
             'chart' => [
                 'labels' => $months->map(fn ($m) => $m->locale('id')->translatedFormat('M y'))->values(),
                 'incoming' => $months->map(fn ($m) => (int) ($in[$m->format('Y-m')] ?? 0))->values(),
@@ -93,7 +95,7 @@ class SparePartController extends Controller
 
     public function edit(SparePart $sparePart): View
     {
-        return view('spare-parts.form', ['part' => $sparePart, 'locked' => $sparePart->hasTransactions()]);
+        return view('spare-parts.form', ['part' => $sparePart, 'locked' => $sparePart->hasTransactions(), 'suppliers' => $this->suppliers()]);
     }
 
     public function update(Request $request, SparePart $sparePart): RedirectResponse
@@ -134,6 +136,11 @@ class SparePartController extends Controller
         return redirect()->route('spare-parts.index')->with('success', 'Spare part berhasil dihapus.');
     }
 
+    private function suppliers()
+    {
+        return SparePart::whereNotNull('supplier')->distinct()->orderBy('supplier')->pluck('supplier');
+    }
+
     private function validated(Request $request, ?SparePart $part = null): array
     {
         $request->merge([
@@ -152,6 +159,8 @@ class SparePartController extends Controller
             'status' => ['required', Rule::in([SparePart::STATUS_ACTIVE, SparePart::STATUS_INACTIVE])],
             'unit_price' => ['nullable', 'numeric', 'min:0', 'max:9999999999999'],
             'criticality' => ['nullable', Rule::in(array_keys(SparePart::CRITICALITY_LABELS))],
+            'supplier' => ['nullable', 'string', 'max:100'],
+            'standard_lead_time' => ['nullable', 'integer', 'min:1', 'max:365'],
         ], [
             'unique_code.unique' => 'Unique code :input sudah dipakai oleh spare part lain.',
         ]);

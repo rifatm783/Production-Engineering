@@ -18,13 +18,25 @@ use RuntimeException;
  */
 class SparePartImporter
 {
-    public const HEADERS = ['Unique Code', 'Part Code', 'Nama Spare Part', 'Die Number', 'Customer', 'Satuan', 'Stok Awal', 'Harga Satuan (Rp)', 'Tingkat Kritis'];
+    public const HEADERS = ['Unique Code', 'Part Code', 'Nama Spare Part', 'Die Number', 'Customer', 'Satuan', 'Stok Awal',
+        'Harga Satuan (Rp)', 'Criticality (A/B/C)', 'Supplier', 'Lead Time Standar (hari kerja)'];
 
-    /** 7 kolom pertama wajib; Harga & Tingkat Kritis boleh tidak ada (file template lama tetap diterima). */
+    /** 7 kolom pertama wajib & berurutan; kolom tambahan dikenali dari judulnya (boleh tidak ada). */
     private const REQUIRED_HEADERS = 7;
 
+    /** Judul kolom tambahan yang dikenali (termasuk judul template lama). */
+    private const OPTIONAL_HEADERS = [
+        'unit_price' => ['harga satuan (rp)', 'harga satuan', 'harga'],
+        'criticality' => ['criticality (a/b/c)', 'criticality', 'tingkat kritis'],
+        'supplier' => ['supplier'],
+        'standard_lead_time' => ['lead time standar (hari kerja)', 'lead time standar', 'lead time'],
+    ];
+
+    /** Kolom yang kosong di Excel berarti "tidak diubah". */
+    private const OPTIONAL_FIELDS = ['unit_price', 'criticality', 'supplier', 'standard_lead_time'];
+
     public const FIELDS = ['part_code' => 'Part code', 'part_name' => 'Nama', 'die_number' => 'Die number', 'customer' => 'Customer', 'unit' => 'Satuan',
-        'unit_price' => 'Harga satuan', 'criticality' => 'Tingkat kritis'];
+        'unit_price' => 'Harga satuan', 'criticality' => 'Criticality', 'supplier' => 'Supplier', 'standard_lead_time' => 'Lead time standar'];
 
     public function __construct(private StockService $stock) {}
 
@@ -46,15 +58,23 @@ class SparePartImporter
 
             return $plan;
         }
-        $hasPrice = ($header[7] ?? '') === $expected[7];
-        $hasCrit = ($header[8] ?? '') === $expected[8];
+        $col = [];
+        foreach (self::OPTIONAL_HEADERS as $field => $aliases) {
+            foreach ($header as $i => $h) {
+                if ($i >= self::REQUIRED_HEADERS && in_array($h, $aliases, true)) {
+                    $col[$field] = $i;
+                    break;
+                }
+            }
+        }
+        $width = max(self::REQUIRED_HEADERS, count($header));
 
         $existing = SparePart::all()->keyBy(fn ($p) => mb_strtolower($p->unique_code));
         $seen = [];
 
         foreach (array_slice($rows, 1) as $i => $row) {
             $line = $i + 2;
-            $row = array_map(fn ($v) => is_string($v) ? trim(preg_replace('/\s+/', ' ', $v)) : $v, array_pad($row, 9, null));
+            $row = array_map(fn ($v) => is_string($v) ? trim(preg_replace('/\s+/', ' ', $v)) : $v, array_pad($row, $width, null));
             if (count(array_filter($row, fn ($v) => $v !== null && $v !== '')) === 0) {
                 continue;
             }
@@ -69,15 +89,27 @@ class SparePartImporter
                 'unit' => $str($row[5]) ?? 'pcs',
                 'initial_stock' => $row[6] === null || $row[6] === '' ? 0 : $row[6],
             ];
-            // Kolom harga/kritis yang kosong berarti "tidak diubah".
-            $price = $hasPrice ? self::parsePrice($row[7]) : null;
-            $critRaw = $hasCrit ? mb_strtolower(trim((string) $row[8])) : '';
+            // Kolom tambahan yang kosong berarti "tidak diubah".
+            $cell = fn ($f) => isset($col[$f]) ? $row[$col[$f]] : null;
+            $price = self::parsePrice($cell('unit_price'));
+            $critRaw = mb_strtolower(trim((string) $cell('criticality')));
             $crit = $critRaw === '' ? null : (SparePart::CRITICALITY_ALIASES[$critRaw] ?? false);
+            $supplier = $str($cell('supplier'));
+            $ltRaw = $cell('standard_lead_time');
+            $lt = $ltRaw === null || $ltRaw === '' ? null
+                : (is_numeric($ltRaw) && (float) $ltRaw == (int) $ltRaw && (int) $ltRaw >= 1 && (int) $ltRaw <= 365 ? (int) $ltRaw : false);
             if ($price === false) {
                 $plan['errors'][] = "Baris {$line}: Harga Satuan harus berupa angka ≥ 0 (contoh 125000).";
             }
             if ($crit === false) {
-                $plan['errors'][] = "Baris {$line}: Tingkat Kritis harus Tinggi, Sedang, atau Rendah.";
+                $plan['errors'][] = "Baris {$line}: Criticality harus A, B, atau C.";
+            }
+            if ($lt === false) {
+                $plan['errors'][] = "Baris {$line}: Lead Time Standar harus bilangan bulat 1–365 (hari kerja).";
+            }
+            if ($supplier !== null && mb_strlen($supplier) > 100) {
+                $plan['errors'][] = "Baris {$line}: Supplier maksimal 100 karakter.";
+                $supplier = false;
             }
 
             $v = Validator::make($data, [
@@ -101,16 +133,16 @@ class SparePartImporter
                 $plan['errors'][] = "Baris {$line}: Unique Code {$data['unique_code']} ganda di dalam file (juga di baris {$seen[$key]}).";
             }
             $seen[$key] = $line;
-            if ($v->fails() || $key === '' || $price === false || $crit === false) {
+            if ($v->fails() || $key === '' || $price === false || $crit === false || $lt === false || $supplier === false) {
                 continue;
             }
 
             $data['initial_stock'] = (int) $data['initial_stock'];
-            $optional = array_filter(['unit_price' => $price, 'criticality' => $crit], fn ($x) => $x !== null);
+            $optional = array_filter(['unit_price' => $price, 'criticality' => $crit, 'supplier' => $supplier, 'standard_lead_time' => $lt], fn ($x) => $x !== null);
             if ($part = $existing[$key] ?? null) {
                 $changes = [];
                 foreach (array_keys(self::FIELDS) as $f) {
-                    if (in_array($f, ['unit_price', 'criticality'], true)) {
+                    if (in_array($f, self::OPTIONAL_FIELDS, true)) {
                         if (! array_key_exists($f, $optional)) {
                             continue;
                         }

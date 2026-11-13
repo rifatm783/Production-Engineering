@@ -9,27 +9,30 @@
         <div class="crumb"><a href="{{ route('spare-parts.index') }}">Master Spare Part</a> / Rincian</div>
         <h1>{{ $part->unique_code }} · {{ $part->part_name }}</h1>
         <p class="page-sub">Part code <span class="mono">{{ $part->part_code }}</span> · Die {{ $part->die_number ?? '—' }} · Customer {{ $part->customer ?? '—' }}
-            · Kritis <x-crit-badge :value="$part->criticality" />
+            · Supplier {{ $part->supplier ?? '—' }} · Lead time standar {{ $part->standard_lead_time ? $part->standard_lead_time.' hari kerja' : '—' }}
             @unless ($part->isActive()) · <span class="badge-st st-inactive">Nonaktif</span>@endunless</p>
     </div>
     <div class="d-flex gap-2 flex-wrap">
         <a class="btn btn-outline-secondary" href="{{ route('spare-parts.edit', $part->id) }}">Edit</a>
+        <a class="btn btn-outline-secondary" href="{{ route('assessments.create', $part->id) }}">Criticality Assessment</a>
         <a class="btn btn-outline-secondary" href="{{ route('opname.index', ['part' => $part->id]) }}">Opname</a>
         <a class="btn btn-outline-secondary" href="{{ route('outgoing.index', ['part' => $part->id]) }}">Catat keluar</a>
         <a class="btn btn-primary" href="{{ route('incoming.index', ['part' => $part->id]) }}">Catat masuk</a>
     </div>
 </div>
 
-<div class="row g-3 mb-3 row-cols-2 row-cols-md-4">
+<div class="row g-3 mb-3 row-cols-2 row-cols-md-3 row-cols-xl-6">
+    <div class="col"><div class="card kpi h-100"><div class="kpi-label">Criticality</div><div class="kpi-value"><x-crit-badge :value="$part->criticality" style="font-size:1.3rem;padding:2px 12px" /></div><div class="kpi-note">{{ $assessment ? 'skor '.$assessment->total_score.'/25 · '.Format::date($assessment->created_at) : ($part->criticality ? 'diisi langsung, belum dinilai' : 'belum ditentukan') }}</div></div></div>
+    <div class="col"><div class="card kpi h-100"><div class="kpi-label">Pengadaan</div><div class="kpi-value" style="font-size:1.1rem;padding-top:6px"><x-procurement-badge :procurement="$procurement" /></div><div class="kpi-note">@if ($procurement){{ $procurement->po_number ? 'PO '.$procurement->po_number : ($procurement->pr_number ? 'PR '.$procurement->pr_number : '') }} @if ($procurement->quantity) · {{ $procurement->quantity }} {{ $part->unit }}@endif @else <a href="{{ route('procurements.index', ['part' => $part->id]) }}">Buat PR</a>@endif</div></div></div>
     <div class="col"><div class="card kpi"><div class="kpi-label">Stok saat ini</div><div class="kpi-value">{{ Format::num($part->current_stock) }} <span class="fs-6 fw-medium text-muted">{{ $part->unit }}</span></div><div class="kpi-note"><x-status-badge :status="$part->stock_status" /></div></div></div>
     <div class="col"><div class="card kpi"><div class="kpi-label">Reorder point</div><div class="kpi-value">{{ $part->reorder_point !== null ? Format::num($part->reorder_point, 2) : '—' }}</div><div class="kpi-note">pesan ulang bila stok ≤ ROP</div></div></div>
-    <div class="col"><div class="card kpi"><div class="kpi-label">Safety stock</div><div class="kpi-value">{{ $part->safety_stock !== null ? Format::num($part->safety_stock, 2) : '—' }}</div><div class="kpi-note">{{ $part->calculation_status === 'calculated' ? 'dihitung '.Format::datetime($param->calculated_at) : ($param ? 'data belum mencukupi' : 'belum dihitung') }}</div></div></div>
+    <div class="col"><div class="card kpi"><div class="kpi-label">Safety stock</div><div class="kpi-value">{{ $part->safety_stock !== null ? Format::num($part->safety_stock, 2) : '—' }}</div><div class="kpi-note"><x-review-badge :status="$param?->review_status" /></div></div></div>
     <div class="col"><div class="card kpi"><div class="kpi-label">Harga satuan</div><div class="kpi-value" style="font-size:1.35rem">{{ Format::rupiah($part->unit_price) }}</div><div class="kpi-note">{{ $part->unit_price !== null ? 'nilai stok '.Format::rupiah($part->current_stock * (float) $part->unit_price) : 'belum diisi · ubah lewat Edit' }}</div></div></div>
 </div>
 
 @if ($part->calculation_status !== 'calculated')
-    <div class="note note-warn mb-3">SS/ROP belum dapat dihitung: tercatat {{ $totals['out_events'] }} kali barang keluar dan {{ $totals['lead_times'] }} data lead time.
-        Minimal {{ config('inventory.min_demand_events') }} kali keluar dan {{ config('inventory.min_lead_time_samples') }} data lead time dalam periode perhitungan.</div>
+    <div class="note note-warn mb-3">SS/ROP belum dapat dihitung (Belum Lengkap): tercatat {{ $totals['out_events'] }} kali barang keluar dan {{ $totals['lead_times'] }} data lead time aktual.
+        Minimal {{ config('inventory.min_demand_events') }} kali keluar dan {{ config('inventory.min_lead_time_samples') }} data lead time (atau isi lead time standar di master) dalam periode perhitungan.</div>
 @endif
 
 <div class="row g-3 mb-3">

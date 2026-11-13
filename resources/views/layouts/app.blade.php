@@ -19,6 +19,7 @@
         'mon' => 'M3 12h4l3-7 4 14 3-7h4',
         'ss' => 'M6 3h12v18H6zM9 7h6M9 12h6M9 16h3',
         'notif' => 'M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4',
+        'proc' => 'M3 6h2l2 10h11l2-7H7M9 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM17 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2z',
         'hist' => 'M12 7v5l3 2M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18z',
         'rep' => 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6',
         'acc' => 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-1a6 6 0 0 1 12 0v1M16 4a4 4 0 0 1 0 7M22 21v-1a6 6 0 0 0-4-5.6',
@@ -41,6 +42,7 @@
         'Pengendalian' => [
             ['ss', 'Safety Stock & ROP', 'parameters.index', 'parameters.*'],
             ['notif', 'Notifikasi Reorder', 'notifications.index', 'notifications.*'],
+            ['proc', 'Pengadaan (PR/PO)', 'procurements.index', 'procurements.*'],
         ],
         'Data' => [
             ['hist', 'Riwayat Transaksi', 'history.index', 'history.*'],

@@ -10,6 +10,20 @@ class InventoryParameter extends Model
     public const STATUS_CALCULATED = 'calculated';
     public const STATUS_INSUFFICIENT = 'insufficient_data';
 
+    // Status hasil perhitungan (kelengkapan & verifikasi data SS/ROP).
+    public const REVIEW_INCOMPLETE = 'incomplete';
+    public const REVIEW_PENDING = 'review';
+    public const REVIEW_VERIFIED = 'verified';
+
+    public const REVIEW_LABELS = [
+        self::REVIEW_INCOMPLETE => 'Belum Lengkap',
+        self::REVIEW_PENDING => 'Perlu Review',
+        self::REVIEW_VERIFIED => 'Terverifikasi',
+    ];
+
+    public const LT_ACTUAL = 'actual';
+    public const LT_STANDARD = 'standard';
+
     protected $fillable = [
         'spare_part_id',
         'period_start',
@@ -23,6 +37,11 @@ class InventoryParameter extends Model
         'safety_stock',
         'reorder_point',
         'calculation_status',
+        'review_status',
+        'lead_time_source',
+        'validation_notes',
+        'verified_by',
+        'verified_at',
         'calculated_at',
     ];
 
@@ -32,6 +51,8 @@ class InventoryParameter extends Model
             'period_start' => 'date',
             'period_end' => 'date',
             'calculated_at' => 'datetime',
+            'verified_at' => 'datetime',
+            'validation_notes' => 'array',
             'demand_data_points' => 'integer',
             'lead_time_data_points' => 'integer',
         ];
@@ -40,6 +61,16 @@ class InventoryParameter extends Model
     public function sparePart(): BelongsTo
     {
         return $this->belongsTo(SparePart::class);
+    }
+
+    public function verifier(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'verified_by');
+    }
+
+    public function reviewLabel(): string
+    {
+        return self::REVIEW_LABELS[$this->review_status] ?? self::REVIEW_LABELS[self::REVIEW_INCOMPLETE];
     }
 
     public function isCalculated(): bool

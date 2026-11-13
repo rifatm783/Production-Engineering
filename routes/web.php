@@ -13,7 +13,9 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OutgoingTransactionController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportController;
-use App\Http\Controllers\SettingController;
+use App\Http\Controllers\CriticalityAssessmentController;
+use App\Http\Controllers\ProcurementController;
+use App\Http\Controllers\StockAlertController;
 use App\Http\Controllers\SparePartController;
 use App\Http\Controllers\SparePartImportController;
 use App\Http\Controllers\StockOpnameController;
@@ -43,6 +45,8 @@ Route::middleware(['auth', 'active', 'password.changed'])->group(function () {
     Route::post('/spare-part/import/batal', [SparePartImportController::class, 'cancel'])->name('spare-parts.import.cancel');
     Route::get('/spare-part/import/template', [SparePartImportController::class, 'template'])->name('spare-parts.import.template');
     Route::patch('/spare-part/{sparePart}/status', [SparePartController::class, 'toggleStatus'])->name('spare-parts.toggle');
+    Route::get('/spare-part/{sparePart}/penilaian-kritis', [CriticalityAssessmentController::class, 'create'])->name('assessments.create');
+    Route::post('/spare-part/{sparePart}/penilaian-kritis', [CriticalityAssessmentController::class, 'store'])->name('assessments.store');
     Route::resource('spare-part', SparePartController::class)
         ->parameters(['spare-part' => 'sparePart'])
         ->names('spare-parts');
@@ -64,6 +68,13 @@ Route::middleware(['auth', 'active', 'password.changed'])->group(function () {
     Route::get('/safety-stock-rop', [InventoryParameterController::class, 'index'])->name('parameters.index');
     Route::post('/safety-stock-rop/hitung', [InventoryParameterController::class, 'calculate'])->name('parameters.calculate');
     Route::get('/notifikasi-reorder', NotificationController::class)->name('notifications.index');
+    Route::post('/notifikasi-reorder/{alert}/acknowledge', [StockAlertController::class, 'acknowledge'])->name('alerts.acknowledge');
+    Route::post('/notifikasi-reorder/{alert}/resolve', [StockAlertController::class, 'resolve'])->name('alerts.resolve');
+
+    // Pengadaan (PR → PO → Delivery → Received)
+    Route::get('/pengadaan', [ProcurementController::class, 'index'])->name('procurements.index');
+    Route::post('/pengadaan', [ProcurementController::class, 'store'])->name('procurements.store');
+    Route::put('/pengadaan/{procurement}', [ProcurementController::class, 'update'])->name('procurements.update');
 
     // Data
     Route::get('/riwayat-transaksi', HistoryController::class)->name('history.index');
@@ -92,7 +103,8 @@ Route::middleware(['auth', 'active', 'password.changed'])->group(function () {
         Route::post('/manajemen-akun/{user}/nonaktifkan', [AccountController::class, 'deactivate'])->name('accounts.deactivate');
         Route::post('/manajemen-akun/{user}/aktifkan', [AccountController::class, 'activate'])->name('accounts.activate');
         Route::delete('/manajemen-akun/{user}', [AccountController::class, 'destroy'])->name('accounts.destroy');
-        Route::post('/pengaturan/batas-stok', [SettingController::class, 'lowStock'])->name('settings.low-stock');
+        Route::post('/safety-stock-rop/{sparePart}/verifikasi', [InventoryParameterController::class, 'verify'])->name('parameters.verify');
+        Route::post('/safety-stock-rop/verifikasi-semua', [InventoryParameterController::class, 'verifyAll'])->name('parameters.verify-all');
         Route::post('/manajemen-akun/{user}/reset-sandi', [AccountController::class, 'resetPassword'])->name('accounts.reset-password');
         Route::get('/audit-trail', AuditTrailController::class)->name('audit.index');
         Route::post('/barang-masuk/{incoming}/batal', [TransactionCancellationController::class, 'incoming'])->name('incoming.cancel');

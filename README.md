@@ -8,15 +8,15 @@ Laravel 13 · PHP 8.3 · MySQL 8.4 · Blade + Bootstrap 5.3 · Chart.js 4 · Php
 
 | Modul | Ringkasan |
 |---|---|
-| Autentikasi | Login dengan username, registrasi Operator (status *pending*), persetujuan oleh Admin/Supervisor |
-| Dashboard | Ringkasan stok, grafik barang masuk/keluar 6 bulan, daftar perlu pemesanan, transaksi terbaru |
-| Master spare part | Tambah/edit/nonaktifkan/hapus (hanya bila belum bertransaksi), cari, filter, import Excel |
+| Autentikasi | Login dengan username, registrasi Operator (status *pending*), persetujuan & reset kata sandi oleh Admin/Supervisor |
+| Dashboard | KPI Total/Aman/Warning/Critical/Stock Out, Criticality A, PR/PO belum selesai, grafik distribusi kondisi stok, Stock Out dipisah (pernah tersedia vs belum pernah ada stok) |
+| Master spare part | Supplier, lead time standar, harga, Criticality A/B/C, Criticality Assessment 5 parameter (skor 1–5), import Excel |
 | Barang masuk & keluar | Nomor otomatis `BM-/BK-YYYYMMDD-NNNN`, saldo diperbarui di dalam *database transaction* + *row lock* |
-| Monitoring | Status: Stok kosong → Data belum mencukupi → Perlu reorder → Aman |
-| Safety Stock & ROP | `SS = (Dmax×Lmax) − (Davg×Lavg)`, `ROP = (Davg×Lavg) + SS`, satuan hari kerja |
-| Notifikasi reorder | Otomatis bila stok ≤ ROP atau stok = 0 |
-| Riwayat & laporan | Kartu stok (stok sebelum/sesudah), 6 jenis laporan, export Excel & PDF |
-| Audit trail | Semua login, perubahan data, transaksi, perhitungan, persetujuan, unduhan |
+| Monitoring | Status pengendalian: Stock Out (0) · Critical (≤ SS) · Warning (≤ ROP) · Aman, terpisah dari status data SS/ROP |
+| Safety Stock & ROP | `SS = (Dmax×Lmax) − (Davg×Lavg)`, `ROP = (Davg×Lavg) + SS`, satuan hari kerja, validasi data, status Belum Lengkap / Perlu Review / Terverifikasi |
+| Notifikasi & pengadaan | Prioritas P1–P3 (status × criticality), Acknowledged/Resolved, status pengadaan PR → PO → Delivery → Received |
+| Riwayat, laporan, berkas | Kartu stok, laporan Excel & PDF, arsip berkas unggahan |
+| Audit trail | Semua login, perubahan data, transaksi, perhitungan, verifikasi, pengadaan, unduhan |
 
 ## Menjalankan di komputer lokal (Laragon)
 

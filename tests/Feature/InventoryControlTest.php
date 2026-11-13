@@ -145,6 +145,6 @@ class InventoryControlTest extends TestCase
 
         $this->assertDatabaseHas('inventory_parameters', ['calculation_status' => 'insufficient_data']);
         $this->assertNotNull(InventoryParameter::first()->calculated_at);
-        $this->get(route('parameters.index', ['part' => SparePart::first()->id]))->assertOk()->assertSee('Data belum mencukupi');
+        $this->get(route('parameters.index', ['part' => SparePart::first()->id]))->assertOk()->assertSee('Belum Lengkap')->assertSee('Data pemakaian: 0 transaksi keluar');
     }
 }

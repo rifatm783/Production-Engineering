@@ -115,9 +115,9 @@ body { line-height: 1.45; }
 
 /* ---------- Badge status ---------- */
 .badge-st { display: inline-block; padding: 2px 8px; border-radius: 3px; font-size: 12px; font-weight: 500; white-space: nowrap; }
-.st-empty, .st-rejected { background: #FCE4E2; color: #A51C12; }
+.st-rejected { background: #FCE4E2; color: #A51C12; }
+.st-empty { background: #7F1D1D; color: #fff; font-weight: 600; }
 .st-reorder, .st-pending { background: #FFF0CC; color: #744B00; }
-.st-low { background: #FFE2C7; color: #8A3B00; }
 .st-safe, .st-active, .st-approved { background: #E3F2EA; color: #17603C; }
 .st-insufficient, .st-inactive, .st-out { background: #E9ECF1; color: #454E5E; }
 .st-in, .st-calculated { background: #E4ECF8; color: var(--pe-blue); }
@@ -220,11 +220,28 @@ tr.row-cancelled td.strike { text-decoration: line-through; }
 .card-alert-orange { border-left: 3px solid #E0701A; }
 
 /* Tingkat kritis spare part */
-.crit-high { background: #A51C12; color: #fff; }
-.crit-medium { background: #FFE2C7; color: #8A3B00; }
-.crit-low { background: #E9ECF1; color: #454E5E; }
+.crit-a { background: #A51C12; color: #fff; font-weight: 600; min-width: 22px; text-align: center; }
+.crit-b { background: #FFE2C7; color: #8A3B00; font-weight: 600; min-width: 22px; text-align: center; }
+.crit-c { background: #E9ECF1; color: #454E5E; font-weight: 600; min-width: 22px; text-align: center; }
+.st-critical { background: #FCE4E2; color: #A51C12; font-weight: 600; }
+.rv-incomplete { background: #E9ECF1; color: #454E5E; }
+.rv-review { background: #FFF0CC; color: #744B00; }
+.rv-verified { background: #E3F2EA; color: #17603C; }
+.pr-none { background: #F3F4F6; color: #6B7280; }
+.pr-pr, .pr-po, .pr-delivery { background: #E4ECF8; color: #1E3A66; }
+.pr-received { background: #E3F2EA; color: #17603C; }
+.pr-cancelled { background: #FCE4E2; color: #A51C12; }
+.prio-1 { background: #A51C12; color: #fff; }
+.prio-2 { background: #E0701A; color: #fff; }
+.prio-3 { background: #E9ECF1; color: #454E5E; }
+.assess-table input[type=radio] { width: 1.15em; height: 1.15em; cursor: pointer; }
 .table td.code-wrap { white-space: normal; overflow-wrap: anywhere; min-width: 110px; max-width: 150px; }
 .table td.name-wrap { white-space: normal; min-width: 150px; max-width: 260px; }
 @media (max-width: 1399.98px) {
   .table > thead th, .table > tbody td { padding-left: 9px; padding-right: 9px; }
 }
+.validation-list { list-style: none; padding: 0; font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
+.validation-list li::before { display: inline-block; width: 18px; font-weight: 700; }
+.validation-list .v-ok::before { content: '✓'; color: #17603C; }
+.validation-list .v-warn::before { content: '!'; color: #744B00; }
+.validation-list .v-err::before { content: '✕'; color: #A51C12; }

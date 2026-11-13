@@ -69,8 +69,23 @@
                     <div class="col-12"><div class="note">Stok saat ini: <b>{{ $part->current_stock }} {{ $part->unit }}</b> (berubah otomatis dari transaksi).</div></div>
                 @endif
             </div>
-            <div class="card-header border-top"><h2>Harga &amp; tingkat kritis</h2><span class="text-muted" style="font-size:12px">Opsional, dapat diisi kapan saja</span></div>
+            <div class="card-header border-top"><h2>Pengadaan &amp; criticality</h2><span class="text-muted" style="font-size:12px">Opsional, dapat diisi kapan saja</span></div>
             <div class="card-body row g-3">
+                <div class="col-md-6">
+                    <label class="form-label" for="supplier">Supplier</label>
+                    <input class="form-control @error('supplier') is-invalid @enderror" id="supplier" name="supplier" value="{{ old('supplier', $part->supplier) }}" maxlength="100" list="supplier-list" placeholder="Nama supplier utama">
+                    <datalist id="supplier-list">@foreach ($suppliers ?? [] as $s)<option value="{{ $s }}">@endforeach</datalist>
+                    @error('supplier')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="standard_lead_time">Lead time standar</label>
+                    <div class="input-group">
+                        <input class="form-control text-end @error('standard_lead_time') is-invalid @enderror" id="standard_lead_time" name="standard_lead_time" type="number" min="1" max="365" step="1" value="{{ old('standard_lead_time', $part->standard_lead_time) }}" placeholder="Belum diisi">
+                        <span class="input-group-text">hari kerja</span>
+                        @error('standard_lead_time')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+                    <div class="form-text">Dari PR sampai barang diterima. Dipakai SS/ROP bila data lead time aktual belum cukup (status Perlu Review).</div>
+                </div>
                 <div class="col-md-6">
                     <label class="form-label" for="unit_price">Harga satuan</label>
                     <div class="input-group">
@@ -82,15 +97,15 @@
                     <div class="form-text">Harga per {{ $part->unit ?: 'satuan' }}.@if ($part->price_updated_at) Terakhir diubah {{ \App\Support\Format::datetime($part->price_updated_at) }}.@endif</div>
                 </div>
                 <div class="col-md-6">
-                    <label class="form-label" for="criticality">Tingkat kritis</label>
+                    <label class="form-label" for="criticality">Criticality level</label>
                     <select class="form-select @error('criticality') is-invalid @enderror" id="criticality" name="criticality">
                         <option value="">Belum ditentukan</option>
-                        @foreach (\App\Models\SparePart::CRITICALITY_LABELS as $k => $label)
-                            <option value="{{ $k }}" @selected(old('criticality', $part->criticality) === $k)>{{ $label }}</option>
+                        @foreach (\App\Models\SparePart::CRITICALITY_DESCRIPTIONS as $k => $desc)
+                            <option value="{{ $k }}" @selected(old('criticality', $part->criticality) === $k)>{{ $k }} · {{ $desc }}</option>
                         @endforeach
                     </select>
                     @error('criticality')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                    <div class="form-text">Tinggi = mesin/die berhenti bila part ini habis.</div>
+                    <div class="form-text">@if ($part->exists)Disarankan memakai <a href="{{ route('assessments.create', $part) }}">Criticality Assessment</a> (5 parameter).@else Setelah disimpan, dapat dinilai dengan Criticality Assessment (5 parameter).@endif</div>
                 </div>
             </div>
             <div class="card-footer d-flex justify-content-between gap-2 flex-wrap">
@@ -119,7 +134,7 @@
                     <li><b>Unique code</b> harus unik di seluruh sistem. Kode yang sudah terdaftar akan ditolak.</li>
                     <li><b>Stok awal</b> dicatat sebagai pergerakan pertama di kartu stok.</li>
                     <li><b>Stok saat ini</b> tidak diisi di sini. Nilainya berubah otomatis dari barang masuk dan barang keluar.</li>
-                    <li><b>Harga</b> dan <b>tingkat kritis</b> boleh dikosongkan dan diisi belakangan. Untuk mengisi banyak part sekaligus, pakai <a href="{{ route('spare-parts.import') }}">Import Excel</a>.</li>
+                    <li><b>Supplier</b>, <b>lead time standar</b>, <b>harga</b>, dan <b>criticality</b> boleh dikosongkan dan diisi belakangan. Untuk mengisi banyak part sekaligus, pakai <a href="{{ route('spare-parts.import') }}">Import Excel</a>.</li>
                     <li>Setiap penyimpanan tercatat di audit trail: siapa, kapan, dan data sebelum/sesudah.</li>
                 </ul>
             </div>

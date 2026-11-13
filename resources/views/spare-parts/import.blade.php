@@ -37,7 +37,7 @@
                         @foreach ($plan['update'] as $u)
                             @foreach ($u['changes'] as $field => [$old, $new])
                                 <tr><td class="mono">{{ $loop->first ? $u['unique_code'] : '' }}</td><td>{{ $fields[$field] }}</td>@php
-                                    $fmt = fn ($v) => $field === 'unit_price' ? \App\Support\Format::rupiah($v) : ($field === 'criticality' ? (\App\Models\SparePart::CRITICALITY_LABELS[$v] ?? '—') : ($v ?? '—'));
+                                    $fmt = fn ($v) => $field === 'unit_price' ? \App\Support\Format::rupiah($v) : ($v ?? '—');
                                 @endphp
                                 <td class="text-muted"><s>{{ $fmt($old) }}</s></td><td class="fw-medium">{{ $fmt($new) }}</td></tr>
                             @endforeach
@@ -51,10 +51,10 @@
                 <h3 class="eyebrow mt-2 mb-2">Spare part baru ({{ count($plan['new']) }})</h3>
                 <div class="table-responsive border rounded" style="max-height:320px">
                     <table class="table">
-                        <thead><tr><th>Unique code</th><th>Part code</th><th>Nama</th><th>Die no.</th><th class="num">Stok awal</th><th class="num">Harga</th><th>Kritis</th></tr></thead>
+                        <thead><tr><th>Unique code</th><th>Part code</th><th>Nama</th><th>Die no.</th><th class="num">Stok awal</th><th class="num">Harga</th><th>Crit.</th><th>Supplier</th><th class="num">LT std</th></tr></thead>
                         <tbody>
                         @foreach ($plan['new'] as $n)
-                            <tr><td class="mono">{{ $n['unique_code'] }}</td><td class="mono">{{ $n['part_code'] }}</td><td>{{ $n['part_name'] }}</td><td class="mono">{{ $n['die_number'] ?? '—' }}</td><td class="num">{{ $n['initial_stock'] }}</td><td class="num">{{ \App\Support\Format::rupiah($n['unit_price'] ?? null) }}</td><td>{{ \App\Models\SparePart::CRITICALITY_LABELS[$n['criticality'] ?? ''] ?? '—' }}</td></tr>
+                            <tr><td class="mono">{{ $n['unique_code'] }}</td><td class="mono">{{ $n['part_code'] }}</td><td>{{ $n['part_name'] }}</td><td class="mono">{{ $n['die_number'] ?? '—' }}</td><td class="num">{{ $n['initial_stock'] }}</td><td class="num">{{ \App\Support\Format::rupiah($n['unit_price'] ?? null) }}</td><td>{{ $n['criticality'] ?? '—' }}</td><td>{{ $n['supplier'] ?? '—' }}</td><td class="num">{{ $n['standard_lead_time'] ?? '—' }}</td></tr>
                         @endforeach
                         </tbody>
                     </table>
@@ -108,7 +108,9 @@
                         <tr><td>{{ $headers[5] }}</td><td>Kosong = pcs</td></tr>
                         <tr><td>{{ $headers[6] }}</td><td>Hanya untuk part baru</td></tr>
                         <tr><td>{{ $headers[7] }}</td><td>Opsional, angka (contoh 125000). Kosong = tidak diubah</td></tr>
-                        <tr><td>{{ $headers[8] }}</td><td>Opsional: Tinggi, Sedang, atau Rendah. Kosong = tidak diubah</td></tr>
+                        <tr><td>{{ $headers[8] }}</td><td>Opsional: A, B, atau C. Kosong = tidak diubah</td></tr>
+                        <tr><td>{{ $headers[9] }}</td><td>Opsional, teks. Kosong = tidak diubah</td></tr>
+                        <tr><td>{{ $headers[10] }}</td><td>Opsional, 1–365 hari kerja. Kosong = tidak diubah</td></tr>
                     </tbody>
                 </table>
             </div>

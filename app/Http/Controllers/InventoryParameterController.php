@@ -21,10 +21,10 @@ class InventoryParameterController extends Controller
             ->with('inventoryParameter')
             ->leftJoin('inventory_parameters as ip', 'ip.spare_part_id', '=', 'spare_parts.id')
             ->select('spare_parts.*')
-            ->when($filter === 'calculated', fn ($q) => $q->where('ip.calculation_status', InventoryParameter::STATUS_CALCULATED))
-            ->when($filter === 'insufficient', fn ($q) => $q->where(fn ($w) => $w->whereNull('ip.id')
-                ->orWhere('ip.calculation_status', InventoryParameter::STATUS_INSUFFICIENT)))
-            ->orderByRaw("CASE WHEN ip.calculation_status = 'calculated' THEN 0 ELSE 1 END")
+            ->when(in_array($filter, [InventoryParameter::REVIEW_PENDING, InventoryParameter::REVIEW_VERIFIED], true), fn ($q) => $q->where('ip.review_status', $filter))
+            ->when($filter === InventoryParameter::REVIEW_INCOMPLETE, fn ($q) => $q->where(fn ($w) => $w->whereNull('ip.id')
+                ->orWhere('ip.review_status', InventoryParameter::REVIEW_INCOMPLETE)))
+            ->orderByRaw("CASE ip.review_status WHEN 'review' THEN 0 WHEN 'verified' THEN 1 ELSE 2 END")
             ->orderBy('spare_parts.unique_code')
             ->paginate(15)->withQueryString();
 
@@ -42,6 +42,8 @@ class InventoryParameterController extends Controller
                 'calculated' => InventoryParameter::where('calculation_status', InventoryParameter::STATUS_CALCULATED)
                     ->whereHas('sparePart', fn ($q) => $q->active())->count(),
                 'total' => SparePart::active()->count(),
+                'review' => InventoryParameter::where('review_status', InventoryParameter::REVIEW_PENDING)->whereHas('sparePart', fn ($q) => $q->active())->count(),
+                'verified' => InventoryParameter::where('review_status', InventoryParameter::REVIEW_VERIFIED)->whereHas('sparePart', fn ($q) => $q->active())->count(),
             ],
             'latest' => $latest,
             'defaultFrom' => $latest?->period_start ?? now()->subMonths(config('inventory.default_period_months'))->addDay(),
@@ -67,6 +69,32 @@ class InventoryParameterController extends Controller
         ), null, $result + ['from' => $from->toDateString(), 'to' => $to->toDateString()]);
 
         return redirect()->route('parameters.index')->with('success',
-            "Perhitungan selesai: {$result['calculated']} spare part terhitung, {$result['insufficient']} data belum mencukupi.");
+            "Perhitungan selesai: {$result['calculated']} spare part terhitung (Perlu Review/Terverifikasi), {$result['insufficient']} Belum Lengkap.");
+    }
+
+    /** Admin/Supervisor memverifikasi hasil SS/ROP satu spare part. */
+    public function verify(Request $request, SparePart $sparePart): RedirectResponse
+    {
+        $param = $sparePart->inventoryParameter;
+        abort_unless($param && $param->review_status === InventoryParameter::REVIEW_PENDING, 422,
+            'Hanya hasil berstatus Perlu Review yang dapat diverifikasi.');
+
+        $param->update(['review_status' => InventoryParameter::REVIEW_VERIFIED, 'verified_by' => $request->user()->id, 'verified_at' => now()]);
+        ActivityLogger::log('parameter.verify', "Memverifikasi SS {$param->safety_stock} / ROP {$param->reorder_point} spare part {$sparePart->unique_code}.", $sparePart);
+
+        return back()->with('success', "SS/ROP {$sparePart->unique_code} terverifikasi.");
+    }
+
+    /** Verifikasi sekaligus semua hasil Perlu Review yang memakai lead time aktual. */
+    public function verifyAll(Request $request): RedirectResponse
+    {
+        $ids = InventoryParameter::where('review_status', InventoryParameter::REVIEW_PENDING)
+            ->where('lead_time_source', InventoryParameter::LT_ACTUAL)->pluck('id');
+        InventoryParameter::whereIn('id', $ids)->update([
+            'review_status' => InventoryParameter::REVIEW_VERIFIED, 'verified_by' => $request->user()->id, 'verified_at' => now(),
+        ]);
+        ActivityLogger::log('parameter.verify', "Memverifikasi sekaligus {$ids->count()} hasil SS/ROP (lead time aktual).");
+
+        return back()->with('success', "{$ids->count()} hasil SS/ROP dengan lead time aktual terverifikasi. Hasil yang memakai lead time standar tetap perlu ditinjau satu per satu.");
     }
 }

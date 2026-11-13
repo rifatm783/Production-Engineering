@@ -118,7 +118,13 @@ class SparePartImportController extends Controller
                     $sheet->setCellValue([8, $r], (float) $p->unit_price);
                 }
                 if ($p->criticality) {
-                    $sheet->setCellValue([9, $r], SparePart::CRITICALITY_LABELS[$p->criticality]);
+                    $sheet->setCellValue([9, $r], $p->criticality);
+                }
+                if ($p->supplier) {
+                    $sheet->setCellValueExplicit([10, $r], $p->supplier, DataType::TYPE_STRING);
+                }
+                if ($p->standard_lead_time) {
+                    $sheet->setCellValue([11, $r], $p->standard_lead_time);
                 }
                 $r++;
             }
@@ -128,11 +134,16 @@ class SparePartImportController extends Controller
         // Pilihan Tingkat Kritis berupa daftar tarik-turun di Excel.
         $dv = $sheet->getCell('I2')->getDataValidation();
         $dv->setType(DataValidation::TYPE_LIST)->setAllowBlank(true)->setShowDropDown(true)
-            ->setShowErrorMessage(true)->setErrorTitle('Tingkat Kritis')->setError('Pilih Tinggi, Sedang, atau Rendah.')
+            ->setShowErrorMessage(true)->setErrorTitle('Criticality')->setError('Pilih A, B, atau C.')
             ->setFormula1('"'.implode(',', SparePart::CRITICALITY_LABELS).'"');
         $dv->setSqref("I2:I{$last}");
-        $sheet->getStyle('A1:I1')->getFont()->setBold(true);
-        foreach (range('A', 'I') as $c) {
+        $lt = $sheet->getCell('K2')->getDataValidation();
+        $lt->setType(DataValidation::TYPE_WHOLE)->setAllowBlank(true)->setOperator(DataValidation::OPERATOR_BETWEEN)
+            ->setFormula1('1')->setFormula2('365')->setShowErrorMessage(true)->setErrorTitle('Lead Time Standar')
+            ->setError('Isi bilangan bulat 1–365 (hari kerja).');
+        $lt->setSqref("K2:K{$last}");
+        $sheet->getStyle('A1:K1')->getFont()->setBold(true);
+        foreach (range('A', 'K') as $c) {
             $sheet->getColumnDimension($c)->setAutoSize(true);
         }
         $sheet->freezePane('A2');

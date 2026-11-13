@@ -17,7 +17,13 @@
             @csrf
             <div class="card-header"><h2>Transaksi baru</h2><span class="text-muted" style="font-size:12px">Nomor dibuat otomatis</span></div>
             <div class="card-body d-flex flex-column gap-3">
-                <div>@include('partials.part-select')</div>
+                @if ($procurement)
+                    <input type="hidden" name="procurement_id" value="{{ $procurement->id }}">
+                    <div class="note note-ok">Penerimaan pengadaan <b>{{ $procurement->po_number ? 'PO '.$procurement->po_number : ($procurement->pr_number ? 'PR '.$procurement->pr_number : '#'.$procurement->id) }}</b>
+                        untuk {{ $procurement->sparePart->unique_code }}. Setelah disimpan, status pengadaan menjadi <b>Received</b>.
+                        @if ($procurementLeadTime) Lead time dihitung dari tanggal {{ $procurement->pr_date ? 'PR' : 'PO' }} ({{ Format::date($procurement->leadTimeStart()) }}) sampai hari ini: {{ $procurementLeadTime }} hari kerja.@endif</div>
+                @endif
+                <div>@include('partials.part-select', ['preselect' => $procurement?->spare_part_id])</div>
                 <div class="row g-3">
                     <div class="col-sm-6">
                         <label class="form-label" for="transaction_date">Tanggal diterima <span class="req">*</span></label>
@@ -26,17 +32,17 @@
                     </div>
                     <div class="col-sm-6">
                         <label class="form-label" for="quantity">Kuantitas <span class="req">*</span></label>
-                        <input class="form-control text-end @error('quantity') is-invalid @enderror" id="quantity" name="quantity" type="number" min="1" step="1" value="{{ old('quantity') }}" required>
+                        <input class="form-control text-end @error('quantity') is-invalid @enderror" id="quantity" name="quantity" type="number" min="1" step="1" value="{{ old('quantity', $procurement?->quantity) }}" required>
                         @error('quantity')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
                     <div class="col-sm-6">
                         <label class="form-label" for="lead_time_days">Lead time (hari kerja)</label>
-                        <input class="form-control text-end @error('lead_time_days') is-invalid @enderror" id="lead_time_days" name="lead_time_days" type="number" min="1" step="1" value="{{ old('lead_time_days') }}">
+                        <input class="form-control text-end @error('lead_time_days') is-invalid @enderror" id="lead_time_days" name="lead_time_days" type="number" min="1" step="1" value="{{ old('lead_time_days', $procurementLeadTime) }}">
                         @error('lead_time_days')<div class="invalid-feedback">{{ $message }}</div>@else<div class="form-text">Dipakai untuk menghitung Lavg dan Lmax.</div>@enderror
                     </div>
                     <div class="col-sm-6">
                         <label class="form-label" for="document_reference">No. dokumen / PR</label>
-                        <input class="form-control mono @error('document_reference') is-invalid @enderror" id="document_reference" name="document_reference" value="{{ old('document_reference') }}" maxlength="100">
+                        <input class="form-control mono @error('document_reference') is-invalid @enderror" id="document_reference" name="document_reference" value="{{ old('document_reference', $procurement?->po_number ?? $procurement?->pr_number) }}" maxlength="100">
                         @error('document_reference')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
                 </div>

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\InventoryParameter;
 use App\Models\SparePart;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -16,7 +17,15 @@ class MonitoringController extends Controller
         $base = fn () => SparePart::query()->withStockStatus()->active()
             ->search($request->input('q'))
             ->when($request->input('die'), fn ($q, $v) => $q->where('spare_parts.die_number', $v))
-            ->tap(fn ($q) => SparePart::applyCriticalityFilter($q, $request->input('crit')));
+            ->tap(fn ($q) => SparePart::applyCriticalityFilter($q, $request->input('crit')))
+            ->addSelect('ip.average_lead_time')
+            ->when($request->input('review'), function ($q, $v) {
+                if ($v === InventoryParameter::REVIEW_INCOMPLETE) {
+                    $q->where(fn ($w) => $w->whereNull('ip.review_status')->orWhere('ip.review_status', $v));
+                } elseif (isset(InventoryParameter::REVIEW_LABELS[$v])) {
+                    $q->where('ip.review_status', $v);
+                }
+            });
 
         $counts = [];
         foreach ($statuses as $s) {
@@ -39,8 +48,7 @@ class MonitoringController extends Controller
             'counts' => $counts,
             'status' => $status,
             'dies' => SparePart::active()->whereNotNull('die_number')->distinct()->orderBy('die_number')->pluck('die_number'),
-            'lowThreshold' => \App\Models\Setting::lowStockThreshold(),
-            'lastCalculated' => \App\Models\InventoryParameter::max('calculated_at'),
+            'lastCalculated' => InventoryParameter::max('calculated_at'),
         ]);
     }
 }
