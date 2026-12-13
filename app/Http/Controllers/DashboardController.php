@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\DieMaster;
 use App\Models\IncomingTransaction;
 use App\Models\OutgoingTransaction;
 use App\Models\Procurement;
@@ -110,6 +111,10 @@ class DashboardController extends Controller
             ->orderByDesc('o.total_out')->orderByDesc('o.events')
             ->limit(5)->get();
 
-        return view('dashboard.index', compact('stats', 'chart', 'emptyEver', 'emptyNever', 'atRisk', 'recent', 'topUsage'));
+        // Die yang waktunya / lewat batas preventive, beserta status spare part-nya.
+        $dieAlerts = DieMaster::needingAttention();
+        $dieCount = DieMaster::active()->count();
+
+        return view('dashboard.index', compact('stats', 'chart', 'emptyEver', 'emptyNever', 'atRisk', 'recent', 'topUsage', 'dieAlerts', 'dieCount'));
     }
 }

@@ -52,6 +52,33 @@
         <div class="kpi-note">{{ Format::num($stats['priced']) }} dari {{ Format::num($stats['types']) }} part sudah berharga · total {{ Format::num($stats['total_stock']) }} pcs</div></div></div>
 </div>
 
+<section class="card mb-3 {{ $dieAlerts->contains(fn ($d) => $d->status() === \App\Models\DieMaster::ST_OVERDUE) ? 'card-alert-red' : ($dieAlerts->isNotEmpty() ? 'card-alert-orange' : '') }}">
+    <div class="card-header">
+        <h2>Die yang harus preventive</h2>
+        <a href="{{ route('dies.index') }}" style="font-size:13px">{{ $dieAlerts->count() }} dari {{ $dieCount }} die aktif · semua die</a>
+    </div>
+    <div class="table-responsive">
+        <table class="table">
+            <thead><tr><th>Die no.</th><th>Customer / produk</th><th class="num">Running / Target</th><th class="num">Sisa shot</th><th>Status</th><th>Sparepart</th></tr></thead>
+            <tbody>
+            @forelse ($dieAlerts->take(10) as $d)
+                <tr>
+                    <td class="mono"><a href="{{ route('dies.show', $d) }}">{{ $d->die_number }}</a></td>
+                    <td class="name-wrap" style="font-size:12.5px">{{ $d->customer ?? '—' }}<div class="text-muted">{{ $d->product_name ?? '' }}</div></td>
+                    <td class="num"><b>{{ Format::num($d->running_shot) }}</b> / {{ Format::num($d->target()) }}</td>
+                    <td class="num">@if ($d->remaining() !== null)<span @class(['text-danger fw-semibold' => $d->remaining() < 0])>{{ $d->remaining() < 0 ? '−' : '' }}{{ Format::num(abs($d->remaining())) }}</span>@else — @endif</td>
+                    <td><x-die-badge :die="$d" />@if ($d->maintenance_date_in)<div class="text-muted" style="font-size:12px">masuk {{ Format::date($d->maintenance_date_in) }}</div>@endif</td>
+                    <td><a class="text-decoration-none" href="{{ route('dies.show', $d) }}#sparepart"><x-die-spare-badge :die="$d" /></a></td>
+                </tr>
+            @empty
+                <tr class="empty-row"><td colspan="6">@if ($dieCount === 0)Belum ada data die. Isi lewat menu <b>Preventive Die</b>.@else Tidak ada die yang waktunya preventive.@endif</td></tr>
+            @endforelse
+            </tbody>
+        </table>
+    </div>
+    <div class="card-footer text-muted" style="font-size:12.5px">Waktunya preventive: Running ≥ Target − toleransi. Lewat batas: Running &gt; Target + toleransi. Target = After + Std Shot. Sparepart tersedia = semua sparepart die stoknya ≥ 1.</div>
+</section>
+
 <div class="row g-3 mb-3">
     <div class="col-xl-4">
         <section class="card h-100">

@@ -1,0 +1,47 @@
+# Salin menjadi .env lalu isi nilai yang bertanda <...>. JANGAN commit file .env ke GitHub.
+APP_NAME="Production Engineering"
+APP_ENV=production
+APP_KEY=
+APP_DEBUG=false
+APP_URL=http://<alamat-server>:8080
+APP_PORT=8080
+APP_LOCALE=id
+APP_FALLBACK_LOCALE=en
+APP_FAKER_LOCALE=id_ID
+APP_MAINTENANCE_DRIVER=file
+
+LOG_CHANNEL=stack
+LOG_STACK=single
+LOG_LEVEL=warning
+
+DB_CONNECTION=mysql
+DB_HOST=db
+DB_PORT=3306
+DB_DATABASE=persediaan_sparepart
+DB_USERNAME=persediaan
+DB_PASSWORD=<sandi-database-yang-kuat>
+DB_ROOT_PASSWORD=<sandi-root-database-yang-kuat>
+
+SESSION_DRIVER=database
+SESSION_LIFETIME=120
+SESSION_ENCRYPT=false
+SESSION_SECURE_COOKIE=false
+CACHE_STORE=database
+QUEUE_CONNECTION=database
+FILESYSTEM_DISK=local
+MAIL_MAILER=log
+BROADCAST_CONNECTION=log
+
+# Akun Admin awal, dipakai sekali oleh: docker compose exec app php artisan db:seed --force
+ADMIN_USERNAME=admin
+ADMIN_NAME="Administrator"
+ADMIN_EMAIL=
+ADMIN_PASSWORD=<sandi-admin-awal>
+
+RUN_MIGRATIONS=true
+
+INV_WORKDAYS=1,2,3,4,5
+INV_DEMAND_BUCKET=month
+INV_MIN_DEMAND_EVENTS=3
+INV_MIN_LEAD_TIME_SAMPLES=2
+INV_DEFAULT_PERIOD_MONTHS=12

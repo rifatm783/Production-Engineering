@@ -5,6 +5,7 @@ use App\Http\Controllers\AuditTrailController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DieController;
 use App\Http\Controllers\HistoryController;
 use App\Http\Controllers\IncomingTransactionController;
 use App\Http\Controllers\InventoryParameterController;
@@ -71,6 +72,13 @@ Route::middleware(['auth', 'active', 'password.changed'])->group(function () {
     Route::post('/notifikasi-reorder/{alert}/acknowledge', [StockAlertController::class, 'acknowledge'])->name('alerts.acknowledge');
     Route::post('/notifikasi-reorder/{alert}/resolve', [StockAlertController::class, 'resolve'])->name('alerts.resolve');
 
+    // Preventive die (Monitoring Shot) + status spare part per die
+    Route::get('/preventive-die', [DieController::class, 'index'])->name('dies.index');
+    Route::get('/preventive-die/{die}', [DieController::class, 'show'])->whereNumber('die')->name('dies.show');
+    Route::post('/preventive-die/{die}/shot', [DieController::class, 'updateShot'])->whereNumber('die')->name('dies.shot');
+    Route::post('/preventive-die/{die}/masuk-maintenance', [DieController::class, 'startMaintenance'])->whereNumber('die')->name('dies.maintenance');
+    Route::post('/preventive-die/{die}/preventive-selesai', [DieController::class, 'completePreventive'])->whereNumber('die')->name('dies.preventive');
+
     // Pengadaan (PR → PO → Delivery → Received)
     Route::get('/pengadaan', [ProcurementController::class, 'index'])->name('procurements.index');
     Route::post('/pengadaan', [ProcurementController::class, 'store'])->name('procurements.store');
@@ -107,6 +115,10 @@ Route::middleware(['auth', 'active', 'password.changed'])->group(function () {
         Route::post('/safety-stock-rop/verifikasi-semua', [InventoryParameterController::class, 'verifyAll'])->name('parameters.verify-all');
         Route::post('/manajemen-akun/{user}/reset-sandi', [AccountController::class, 'resetPassword'])->name('accounts.reset-password');
         Route::get('/audit-trail', AuditTrailController::class)->name('audit.index');
+        Route::get('/preventive-die/tambah', [DieController::class, 'create'])->name('dies.create');
+        Route::post('/preventive-die', [DieController::class, 'store'])->name('dies.store');
+        Route::get('/preventive-die/{die}/edit', [DieController::class, 'edit'])->whereNumber('die')->name('dies.edit');
+        Route::put('/preventive-die/{die}', [DieController::class, 'update'])->whereNumber('die')->name('dies.update');
         Route::post('/barang-masuk/{incoming}/batal', [TransactionCancellationController::class, 'incoming'])->name('incoming.cancel');
         Route::post('/barang-keluar/{outgoing}/batal', [TransactionCancellationController::class, 'outgoing'])->name('outgoing.cancel');
     });

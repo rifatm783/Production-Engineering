@@ -26,6 +26,7 @@
         'audit' => 'M9 4h6l1 2h3v15H5V6h3zM9 12l2 2 4-4',
         'opname' => 'M4 5h16v14H4zM8 9h8M8 13h5M15 15l2 2 3-4',
         'file' => 'M4 4h6l2 3h8v13H4zM12 11v6M9 14l3-3 3 3',
+        'die' => 'M4 6h16v4H4zM6 10v8h12v-8M9 14h6M12 2v4',
         'prof' => 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM5 21a7 7 0 0 1 14 0',
     ];
     $menu = [
@@ -43,6 +44,7 @@
             ['ss', 'Safety Stock & ROP', 'parameters.index', 'parameters.*'],
             ['notif', 'Notifikasi Reorder', 'notifications.index', 'notifications.*'],
             ['proc', 'Pengadaan (PR/PO)', 'procurements.index', 'procurements.*'],
+            ['die', 'Preventive Die', 'dies.index', 'dies.*'],
         ],
         'Data' => [
             ['hist', 'Riwayat Transaksi', 'history.index', 'history.*'],
